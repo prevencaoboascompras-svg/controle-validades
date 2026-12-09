@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- AURA System v7.57 — permissões configuráveis + navegação lazy corrigida -->
+<!-- AURA System v7.59 — faixas 10/20/30, histórico opcional, métricas de exposição; base v7.58 -->
 <!-- AURA build v7.34 — Chart.js carregado sem bloquear a leitura inicial -->
 <!-- AURA DOSSIÊ TELECON v6.99 — relatório original sempre como Anexo I + compactação apenas de áreas em branco -->
 <html lang="pt-BR" class="dark">
@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="AURA Venc.">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 <!-- Android/PWA: manifest + cor do tema -->
@@ -3175,13 +3176,14 @@ function toggleTheme() {
     <div id="dashAniversariosGestor" class="bday-gestor" style="display:none"></div>
 
     <!-- KPI Tiles -->
-    <div class="dash-divider-label">Status dos produtos</div>
+    <div class="dash-divider-label">Status dos lotes · saldo registrado</div>
     <div class="dash-tiles" id="dashTiles">
       <!-- renderDashboard() populates this -->
     </div>
 
     <!-- Mini KPI row -->
-    <div class="dash-divider-label">Resumo financeiro</div>
+    <div class="dash-divider-label">Resumo financeiro · estimativas, não perdas realizadas</div>
+    <div style="font-size:12px;color:var(--tx2);margin:0 0 10px;line-height:1.5"><i class="ti ti-info-circle"></i> Sem baixa automática por vendas. Valores calculados ao custo dos saldos registrados; não representam estoque físico nem perdas confirmadas. Histórico vencido disponível para conferência e retirada.</div>
     <div class="dash-mini-row" id="dashMini">
       <!-- renderDashboard() populates this -->
     </div>
@@ -3193,7 +3195,7 @@ function toggleTheme() {
     <div class="dash-section-hd">
       <div>
         <div class="dash-section-title">Coletas Recentes</div>
-        <div class="dash-section-sub">Registros enviados pelo app — filtre por urgência, volume ou setor</div>
+        <div class="dash-section-sub">Histórico de registros enviados pelo app — não representa o saldo atual. Vencidos ocultos por padrão.</div>
       </div>
       <button class="dash-view-all" onclick="renderUltimasColetas(true)" title="Recarregar">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.61"/></svg>
@@ -3203,13 +3205,14 @@ function toggleTheme() {
 
     <!-- Filtros das coletas -->
     <div id="ucFiltros" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center">
-      <select id="ucFiltroUrgencia" onchange="_ucFiltrar()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer">
+      <select id="ucFiltroUrgencia" onchange="if(this.value==='vencido')document.getElementById('ucMostrarAntigos').checked=true;_ucFiltrar()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer">
         <option value="">⚡ Todas as urgências</option>
         <option value="vencido">🔴 Vencido</option>
-        <option value="critico">🟠 Crítico (≤3d)</option>
-        <option value="urgente">🟡 Urgente (≤7d)</option>
-        <option value="atencao">🔵 Atenção (≤15d)</option>
-        <option value="ok">🟢 OK</option>
+        <option value="critico">🟠 Crítico (0–10 dias)</option>
+        <option value="urgente">🟡 Urgente (11–20 dias)</option>
+        <option value="atencao">🔵 Atenção (21–30 dias)</option>
+        <option value="ok">🟢 Acima de 30 dias</option>
+        <option value="sem-data">Sem validade definida</option>
       </select>
       <select id="ucFiltroSetor" onchange="_ucFiltrar()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer">
         <option value="">🏪 Todos os setores</option>
@@ -3222,6 +3225,7 @@ function toggleTheme() {
         <option value="urgencia">⚠️ Mais urgentes</option>
         <option value="qtde">📦 Maior quantidade</option>
       </select>
+      <label class="resolver-wrap"><input type="checkbox" id="ucMostrarAntigos" onchange="if(!this.checked &amp;&amp; document.getElementById('ucFiltroUrgencia').value==='vencido')document.getElementById('ucFiltroUrgencia').value='';_ucFiltrar()" style="accent-color:var(--green)"> Mostrar coletas vencidas</label>
       <span id="ucContador" style="font-size:11px;color:var(--muted);margin-left:4px"></span>
     </div>
 
@@ -4640,7 +4644,7 @@ function toggleTheme() {
     <div class="estoque-unico-head">
       <div>
         <div class="estoque-unico-title"><i class="ti ti-packages" style="color:var(--blue)"></i> Estoque</div>
-        <div class="estoque-unico-sub">Visão única por produto: estoque total, todos os lotes/validades, urgência, promoção, fornecedor, responsável pela coleta e ações. Clique em qualquer card para abrir o detalhe completo.</div>
+        <div class="estoque-unico-sub">Visão operacional por produto e lote: saldo registrado, não saldo físico confirmado. Vencidos, resolvidos e zerados ocultos por padrão; sem validade disponível no filtro específico.</div>
       </div>
     </div>
     <div class="estoque-unico-filtros">
@@ -4648,16 +4652,18 @@ function toggleTheme() {
         <input type="text" id="fBusca" placeholder="Buscar produto ou código..." oninput="renderEstoque()">
         <button type="button" class="btn-scan" onclick="abrirScannerAura('fBusca')" title="Buscar por código de barras (câmera)"><i class="ti ti-barcode"></i></button>
       </div>
-      <select id="fStatus" onchange="_multiStatusFilter=null;renderEstoque()">
+      <select id="fStatus" onchange="_multiStatusFilter=null;if(this.value==='vencido')document.getElementById('chkMostrarAntigos').checked=true;renderEstoque()">
         <option value="">Todos os status</option>
         <option value="vencido">Vencido</option>
-        <option value="critico">Crítico (3d)</option>
-        <option value="urgente">Urgente (7d)</option>
-        <option value="atencao">Atenção (15d)</option>
-        <option value="ok">OK</option>
+        <option value="critico">Crítico (0–10 dias)</option>
+        <option value="urgente">Urgente (11–20 dias)</option>
+        <option value="atencao">Atenção (21–30 dias)</option>
+        <option value="ok">Acima de 30 dias</option>
+        <option value="sem-data">Sem validade definida</option>
         <option value="aguardando">Aguardando</option>
       </select>
-      <label class="resolver-wrap"><input type="checkbox" id="chkMostrarResolvidos" onchange="renderEstoque()" style="accent-color:var(--green)" checked> Mostrar resolvidos</label>
+      <label class="resolver-wrap"><input type="checkbox" id="chkMostrarResolvidos" onchange="renderEstoque()" style="accent-color:var(--green)"> Mostrar resolvidos / zerados</label>
+      <label class="resolver-wrap"><input type="checkbox" id="chkMostrarAntigos" onchange="if(!this.checked &amp;&amp; document.getElementById('fStatus').value==='vencido')document.getElementById('fStatus').value='';renderEstoque()" style="accent-color:var(--green)"> Mostrar lotes vencidos</label>
       <button type="button" class="btn btn-sm limpar-btn" onclick="limparFiltrosEstoqueUnificado_()"><i class="ti ti-filter-x"></i> Limpar filtros</button>
       <select id="fSetor" onchange="setorAtivo=this.value;_multiStatusFilter=null;renderEstoque();atualizarSetorGridDestaque()" style="display:none">
         <option value="">Todos os setores</option><option>Açougue</option><option>Bazar</option><option>Bebidas</option><option>Congelados</option><option>Frios</option><option>Horti</option><option>Laticínios</option><option>Limpeza</option><option>Outros</option><option>Padaria</option><option>Perfumaria</option><option>Pet</option><option>Pilhas/Baterias</option><option>Seca</option><option>Seca doce</option>
@@ -5342,7 +5348,7 @@ function toggleTheme() {
             <div id="pmVenda" style="font-size:16px;font-weight:700"></div>
           </div>
           <div class="rel-card-sm">
-            <div style="font-size:10px;color:var(--tx2);text-transform:uppercase">Estoque Total</div>
+            <div style="font-size:10px;color:var(--tx2);text-transform:uppercase">Saldo dos lotes exibidos</div>
             <div id="pmTotal" style="font-size:16px;font-weight:700;color:var(--green)"></div>
           </div>
         </div>
@@ -5374,6 +5380,7 @@ function toggleTheme() {
 
     <div style="margin-bottom:14px">
       <label style="font-size:11px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:7px">Lotes por validade</label>
+      <label class="resolver-wrap" style="margin-bottom:8px"><input type="checkbox" id="pmMostrarHistorico" onchange="abrirProdutoModal(window._pmCodAtual,true)" style="accent-color:var(--green)"> Mostrar histórico (vencidos, resolvidos, zerados e sem data)</label>
       <div id="pmLotes" style="display:flex;flex-direction:column;gap:6px"></div>
     </div>
 
@@ -5963,8 +5970,8 @@ function daysDiff(v){
   if(diff===0){var fim=_auraValidadeFim21h_(v);if(fim&&agora.getTime()>fim.getTime())return -1;}return diff;
 }
 function auraValidadeVencida21h_(v){var d=daysDiff(v);return d!==null&&d<0;}
-function statusFromDays(d){if(d===null)return'sem-data';if(d<0)return'vencido';if(d<=3)return'critico';if(d<=7)return'urgente';if(d<=15)return'atencao';return'ok';}
-function _loteDotColor(days){if(days===null)return'var(--tx2)';if(days<=3)return'#ef4444';if(days<=7)return'#f97316';if(days<=15)return'#fbbf24';return'#34d399';}
+function statusFromDays(d){if(d===null)return'sem-data';if(d<0)return'vencido';if(d<=10)return'critico';if(d<=20)return'urgente';if(d<=30)return'atencao';return'ok';}
+function _loteDotColor(days){if(days===null)return'var(--tx2)';if(days<0)return'#ef4444';if(days<=10)return'#f97316';if(days<=20)return'#fbbf24';if(days<=30)return'#facc15';return'#34d399';}
 function _loteMiniRowHtml(lote){
   var d=daysDiff(lote.validade);
   var cor=_loteDotColor(d);
@@ -5978,7 +5985,7 @@ function _loteMiniRowHtml(lote){
     +   '<span class="urg-lote-qtde">'+(Number(lote.qtde)||0)+' un</span>'
     + '</div>';
 }
-function badge(s){var m={vencido:['b-danger','Vencido'],critico:['b-danger','Critico'],urgente:['b-warn','Urgente'],atencao:['b-warn','Atencao'],ok:['b-ok','OK'],'sem-data':['b-gray','Sem data']};var cl=m[s]||['b-gray','?'];return'<span class="badge '+cl[0]+'">'+cl[1]+'</span>';}
+function badge(s){var m={vencido:['b-danger','Vencido'],critico:['b-danger','0–10 dias'],urgente:['b-warn','11–20 dias'],atencao:['b-warn','21–30 dias'],ok:['b-ok','+30 dias'],'sem-data':['b-gray','Sem data']};var cl=m[s]||['b-gray','?'];return'<span class="badge '+cl[0]+'">'+cl[1]+'</span>';}
 // Gera o badge circular de quantidade (canto superior esquerdo dos cards) calculando
 // a largura conforme o número de dígitos, para números grandes (ex: 600) não tamparem o título.
 // Retorna {html, headerPadLeft} — headerPadLeft deve ser aplicado ao padding-left do header do card.
@@ -6019,6 +6026,7 @@ function renderTable(){
   var busca=document.getElementById('fBusca').value.toLowerCase();
   var resolvidos=getResolvidos();
   var mostrarResolvidos=document.getElementById('chkMostrarResolvidos')&&document.getElementById('chkMostrarResolvidos').checked;
+  var mostrarAntigos=!!((document.getElementById('chkMostrarAntigos')||{}).checked),zeroIdx=_auraZeroConfirmadoIndex_();
   var promoAtivas=getPromoAtivas();
   var all=products.filter(function(p){
     if(promoAtivas.includes(p.cod))return false;
@@ -6034,7 +6042,7 @@ function renderTable(){
       }
     }
     if(busca&&!matchBusca(p.nome,p.cod,busca))return false;
-    if(!mostrarResolvidos&&_auraLoteResolvido_(p,resolvidos,zeroIdx))return false;
+    if(!auraLoteFiltroEstoque_(p,status,_multiStatusFilter,mostrarAntigos,mostrarResolvidos,resolvidos,zeroIdx))return false;
     return true;
   });
   var ativos=all.filter(function(p){var d=daysDiff(p.validade);return d===null||d>=0;})
@@ -6071,7 +6079,7 @@ function renderTable(){
       :'<button class="abtn" onclick="openResolvidoModal('+idx+')" style="border-color:var(--green);color:var(--green)" title="Marcar como resolvido"><i class="ti ti-circle-check"></i> Resolvido</button>';
     var hdrCls='urg-card-header status-'+(days===null?'none':s);
     var badgeSt='status-'+(days===null?'none':s);
-    var venceCor=days===null?'var(--tx2)':days<=0?'#ef4444':days<=3?'#f97316':days<=7?'#fbbf24':'var(--tx)';
+    var venceCor=days===null?'var(--tx2)':days<=0?'#ef4444':days<=10?'#f97316':days<=20?'#fbbf24':'var(--tx)';
     var venceTxt=days===null?'Sem data':days<0?'Vencido há '+Math.abs(days)+'d':days===0?'Vence hoje':days===1?'Amanhã':'Faltam '+days+'d';
     var venceTxtExtenso=days===null?'Sem data':days<0?'Vencido há '+Math.abs(days)+' dias':days===0?'Vence hoje':days===1?'Vence amanhã':'Faltam '+days+' dias';
     var qb=qtdeBadge(p.qtde,badgeSt,p.qtde+' unidades a vencer');
@@ -6367,98 +6375,62 @@ function fmtBRL(n){
   return'R$ '+n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 }
 
+// v7.59 — somente apresentação: jamais baixa estoque por vencimento.
+function auraSaldoRegistrado_(p){var q=Number(p&&p.qtde);return Number.isFinite(q)&&q>0?q:0;}
+function auraLoteAtivoVisual_(p,resolvidos,zeroIdx){return auraSaldoRegistrado_(p)>0&&!_auraLoteResolvido_(p,resolvidos,zeroIdx);}
+function auraResumoOperacional_(lista,resolvidos,zeroIdx){
+  var o={c:{vencido:0,critico:0,urgente:0,atencao:0,ok:0,'sem-data':0},setorMap:{},ativos:0,aguarda:0,custoAtivo:0,custoRisco:0,custoVencido:0,semCustoAtivo:0,semCustoRisco:0,semCustoVencido:0};
+  (lista||[]).forEach(function(p){
+    if(!auraLoteAtivoVisual_(p,resolvidos,zeroIdx))return;
+    var d=daysDiff(p.validade),st=statusFromDays(d),q=auraSaldoRegistrado_(p),cu=parsePreco(p.custo),temCusto=Number.isFinite(cu)&&cu>0;
+    o.c[st]++;
+    if(d===null)return;
+    if(d<0){if(temCusto)o.custoVencido+=cu*q;else o.semCustoVencido++;return;}
+    o.ativos++;
+    if(String(p.status||'').toLowerCase().includes('aguard'))o.aguarda++;
+    var setor=p.setor||'Outros',sm=o.setorMap[setor]||(o.setorMap[setor]={critico:0,urgente:0,atencao:0,ok:0,total:0});
+    sm.total++;sm[st]++;
+    if(temCusto)o.custoAtivo+=cu*q;else o.semCustoAtivo++;
+    if(d<=30){if(temCusto)o.custoRisco+=cu*q;else o.semCustoRisco++;}
+  });return o;
+}
+function auraAbrirFiltroDashboard_(f){filtrarMetrica(f);}
 function renderDashboard(){
   try{renderLembreteAniversariosGestor_();}catch(e){}
   if(!products||!products.length){
     document.getElementById('dashTiles').innerHTML='';
     document.getElementById('dashMini').innerHTML='';
+    document.getElementById('dashSetorGrid').innerHTML='';
     return;
   }
 
-  // ── Compute counts ──
-  var c={vencido:0,critico:0,urgente:0,atencao:0,ok:0};
-  var aguarda=0;
-  var valorRisco=0;
-  var valorEstoqueMonitorado=0;
-  var valorPerdaEvitada=0;
-  var valorCusto=0;
-  var setorMap={};
-
-  products.forEach(function(p){
-    var s=statusFromDays(daysDiff(p.validade));
-    if(s in c)c[s]++;
-    if((p.status||'').toLowerCase().includes('aguard'))aguarda++;
-    // setor
-    var setor=p.setor||'Outros';
-    setorMap[setor]=(setorMap[setor]||{vencido:0,critico:0,urgente:0,atencao:0,ok:0,total:0});
-    setorMap[setor].total++;
-    if(s in setorMap[setor])setorMap[setor][s]++;
-    // valor em risco: itens vencidos/criticos/urgentes/atencao com precoPromo
-    var d=daysDiff(p.validade);
-    if(d!==null&&d<=15){
-      var pp=parsePreco(p.precoPromo);
-      var qtd=qtdeEfetiva(p.qtde);
-      if(pp&&pp>0)valorRisco+=pp*qtd;
-    }
-    // estoque monitorado: aguardando = sendo acompanhado ativamente
-    if((p.status||'').toLowerCase().includes('aguard')){
-      var pp2=parsePreco(p.precoPromo);
-      var qtd2=qtdeEfetiva(p.qtde);
-      if(pp2&&pp2>0)valorEstoqueMonitorado+=pp2*qtd2;
-    }
-    // custo (perda efetiva = vencidos)
-    if(s==='vencido'){
-      var cu=parsePreco(p.custo);
-      var qtd3=qtdeEfetiva(p.qtde);
-      if(cu&&cu>0)valorCusto+=cu*qtd3;
-    }
-  });
-
-  // perda evitada: soma dos produtos que foram encerrados/resolvidos no sistema
-  var encerradas=getEncerradas();
-  var encCodSet={};
-  encerradas.forEach(function(e){encCodSet[e.cod]=e;});
-  products.forEach(function(p){
-    if(encCodSet[p.cod||p.nome]){
-      var pp3=parsePreco(p.precoPromo);
-      var qtd3b=qtdeEfetiva(p.qtde);
-      if(pp3&&pp3>0)valorPerdaEvitada+=pp3*qtd3b;
-    }
-  });
-  // se não achou match por cod, soma diretamente pelo número de encerradas
-  if(valorPerdaEvitada===0&&encerradas.length>0){
-    encerradas.forEach(function(e){
-      var p=products.find(function(x){return(x.cod&&x.cod===e.cod)||(x.nome===e.nome);});
-      if(p){var pp3=parsePreco(p.precoPromo);var qtd3b=qtdeEfetiva(p.qtde);if(pp3&&pp3>0)valorPerdaEvitada+=pp3*qtd3b;}
-    });
-  }
-
-  var alerta=c.vencido+c.critico;
-  var total=products.length;
-  var eficiencia=total>0?(Math.max(0,total-c.vencido)/total*100):0;
-
+  var o=auraResumoOperacional_(products,getResolvidos(),_auraZeroConfirmadoIndex_());
+  var c=o.c,setorMap=o.setorMap;
+  function custoTxt(v,sem,total){return total>0&&sem===total?'—':fmtBRL(v);}
+  function faltaCusto(n){return n?' · '+n+' lote(s) sem custo':'';}
+  var riscoN=c.critico+c.urgente+c.atencao;
   // ── KPI Tiles ──
   var tiles=[
-    {lbl:'Vencidos',val:c.vencido,sub:'Ação imediata',cls:'dt-red',filt:'vencido',
+    {lbl:'Histórico vencido',val:c.vencido,sub:'Saldo registrado a conferir',cls:'dt-gray',filt:'vencido',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'},
-    {lbl:'Críticos',val:c.critico,sub:'Risco alto (≤3d)',cls:'dt-orange',filt:'critico',
+    {lbl:'Críticos',val:c.critico,sub:'0–10 dias',cls:'dt-orange',filt:'critico',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>'},
-    {lbl:'Urgentes',val:c.urgente,sub:'Vencem em ≤7d',cls:'dt-amber',filt:'urgente',
+    {lbl:'Urgentes',val:c.urgente,sub:'11–20 dias',cls:'dt-amber',filt:'urgente',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'},
-    {lbl:'Atenção',val:c.atencao,sub:'Vencem em ≤15d',cls:'dt-yellow',filt:'atencao',
+    {lbl:'Atenção',val:c.atencao,sub:'21–30 dias',cls:'dt-yellow',filt:'atencao',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/></svg>'},
-    {lbl:'OK',val:c.ok,sub:'Dentro da validade',cls:'dt-emr',filt:'ok',
+    {lbl:'OK',val:c.ok,sub:'Acima de 30 dias',cls:'dt-emr',filt:'ok',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'},
-    {lbl:'Aguardando',val:aguarda,sub:'Em acompanhamento',cls:'dt-gray',filt:'aguardando',
+    {lbl:'Lotes ativos',val:o.ativos,sub:'Saldo registrado · não vencidos',cls:'dt-gray',filt:'todos',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'},
-    {lbl:'Estoque Monitorado',val:fmtBRL(valorEstoqueMonitorado).replace('R$ ','R$'),sub:'Valor total em acompanhamento ativo',cls:'dt-gray',filt:null,cur:true,
+    {lbl:'Saldo registrado (custo)',val:custoTxt(o.custoAtivo,o.semCustoAtivo,o.ativos),sub:'Estimativa'+faltaCusto(o.semCustoAtivo),cls:'dt-gray',filt:null,cur:true,
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'},
-    {lbl:'Perda Evitada',val:fmtBRL(valorPerdaEvitada).replace('R$ ','R$'),sub:'Produtos encerrados/resolvidos no sistema',cls:'dt-teal',filt:null,cur:true,
+    {lbl:'Sem validade definida',val:c['sem-data'],sub:'Cadastro a conferir',cls:'dt-gray',filt:'sem-data',
       icon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'},
   ];
 
   document.getElementById('dashTiles').innerHTML=tiles.map(function(t){
-    var click=t.filt?'onclick="filtrarMetrica(\'' + t.filt + '\');auraNav(document.querySelector(\'#auraNav button:nth-child(2)\'),\'validades\')"':'';
+    var click=t.filt?'onclick="auraAbrirFiltroDashboard_(\''+t.filt+'\')"':'';
     var numCls='dash-tile-num'+(t.cur?' dash-tile-num-cur':'');
     return '<div class="dash-tile '+t.cls+' dash-tile-ring" '+click+' title="'+(t.filt?'Filtrar: '+t.lbl:t.lbl)+'">'
       +'<div class="dash-tile-hd"><div class="'+numCls+'">'+t.val+'</div>'+t.icon+'</div>'
@@ -6469,13 +6441,13 @@ function renderDashboard(){
 
   // ── Mini KPIs ──
   var minis=[
-    {lbl:'Valor em risco',val:fmtBRL(valorRisco),cls:'clr-red',sub:'Produtos próximos do vencimento',
+    {lbl:'Exposição até 30 dias (custo)',val:custoTxt(o.custoRisco,o.semCustoRisco,riscoN),cls:'clr-red',sub:'Estimativa · saldo registrado'+faltaCusto(o.semCustoRisco),
       icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>'},
-    {lbl:'Perda Evitada (Encerrados)',val:fmtBRL(valorPerdaEvitada),cls:'clr-emr',sub:'Valor recuperado — produtos encerrados no sistema',
+    {lbl:'Perda evitada',val:'—',cls:'',sub:'Sem recuperação comprovada nesta métrica',
       icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'},
-    {lbl:'Perda efetiva (vencidos)',val:fmtBRL(valorCusto),cls:'clr-red',sub:'Custo dos produtos vencidos',
+    {lbl:'Vencidos a conferir (custo)',val:custoTxt(o.custoVencido,o.semCustoVencido,c.vencido),cls:'clr-red',sub:'Exposição histórica · não é perda confirmada'+faltaCusto(o.semCustoVencido),
       icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>'},
-    {lbl:'Eficiência no controle',val:eficiencia.toFixed(1)+'%',cls:'clr-emr',sub:eficiencia>=95?'Excelente':eficiencia>=80?'Bom':'Precisa atenção',
+    {lbl:'Perda efetiva / eficiência',val:'—',cls:'',sub:'Aguardando dados de baixas e perdas comprovadas',
       icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'},
   ];
   document.getElementById('dashMini').innerHTML=minis.map(function(m){
@@ -6519,7 +6491,7 @@ function renderDashboard(){
   document.getElementById('dashSetorGrid').style.gridTemplateColumns='repeat('+setorKeys.length+', minmax(0,1fr))';
   document.getElementById('dashSetorGrid').innerHTML=setorKeys.map(function(s){
     var sm=setorMap[s];
-    var urgCnt=sm.vencido+sm.critico+sm.urgente;
+    var urgCnt=sm.critico+sm.urgente+sm.atencao;
     var pct=sm.total>0?Math.round((sm.ok/sm.total)*100):0;
     var barColor=pct>=80?'#34d399':pct>=50?'#fbbf24':'#f87171';
     var iconClass = SETOR_ICON[s] || 'ti-package';
@@ -6528,7 +6500,7 @@ function renderDashboard(){
       +'<div class="dsc-nome" title="'+escHtml(s)+'">'+escHtml(s)+'</div>'
       +'<div class="dsc-total">'+sm.total+'</div>'
       +'<div class="dsc-status">'
-        +(urgCnt>0?'<span style="color:#f87171">'+urgCnt+' urg.</span>':'<span style="color:#34d399">Tudo ok</span>')
+        +(urgCnt>0?'<span style="color:#f87171">'+urgCnt+' até 30d</span>':'<span style="color:#34d399">Tudo ok</span>')
       +'</div>'
       +'<div class="dsc-bar"><div style="height:100%;width:'+pct+'%;background:'+barColor+';border-radius:2px"></div></div>'
       +'</div>';
@@ -6629,49 +6601,67 @@ function _ucNomeBancoLocalPorEAN_(cod){
   for(var i=0;i<alts.length;i++)if(typeof banco!=='undefined'&&banco[alts[i]])return String(banco[alts[i]]);
   return '';
 }
+// Reaplica os nomes em toda leitura/renderização, inclusive após auto-refresh.
+function _ucAplicarNomesResolvidos_(dados){
+  (dados||[]).forEach(function(d){
+    var cod=String(d.ean||'').replace(/\D/g,'');
+    var nome=cod&&(_ucNomeBancoLocalPorEAN_(cod)||_ucResolverValor_(_ucProdutoResolvido_,cod));
+    if(nome)d.nome=nome;
+    var email=String(d.email||'').trim().toLowerCase();
+    var oficial=email&&(_ucResolverValor_(_ucUsuarioResolvido_,email)||_ucResolveNome(email));
+    if(oficial)d.nomeColeta=oficial;
+  });
+}
 function _ucEnriquecerFallbackBanco_(eans,emails){
   if(_ucResolverFallbackPendente_)return _ucResolverFallbackPendente_;
-  _ucResolverFallbackPendente_=Promise.all([
-    (typeof _auraBancoCarregado_!=='undefined'&&_auraBancoCarregado_)?Promise.resolve(true):loadBanco(loadCfg()),
-    typeof carregarColaboradoresUniversal_==='function'?carregarColaboradoresUniversal_(false):Promise.resolve([])
-  ]).then(function(){
-    eans.forEach(function(cod){var nome=_ucNomeBancoLocalPorEAN_(cod);_ucProdutoResolvido_[cod]={valor:nome,ts:Date.now()};});
-    emails.forEach(function(email){var c=typeof _colabNomePorEmail_==='function'?_colabNomePorEmail_(email):'';_ucUsuarioResolvido_[email]={valor:c||'',ts:Date.now()};});
-    _ucDados.forEach(function(d){var cod=String(d.ean||'').replace(/\D/g,'');var nome=cod&&_ucResolverValor_(_ucProdutoResolvido_,cod);if(nome)d.nome=nome;var email=String(d.email||'').trim().toLowerCase();var oficial=email&&_ucResolverValor_(_ucUsuarioResolvido_,email);if(oficial)d.nomeColeta=oficial;});
-    _ucResolverFallbackPendente_=null;
-    if(typeof currentTabName!=='undefined'&&currentTabName==='dashboard')_ucFiltrar();
+  // Só carrega o catálogo completo quando há produtos ainda sem descrição.
+  var produtos=eans.length&&!_auraBancoCarregado_?Promise.resolve().then(function(){return loadBanco(loadCfg());}):Promise.resolve(true);
+  var usuarios=emails.length&&typeof carregarColaboradoresUniversal_==='function'?Promise.resolve().then(function(){return carregarColaboradoresUniversal_(false);}):Promise.resolve([]);
+  _ucResolverFallbackPendente_=Promise.allSettled([produtos,usuarios]).then(function(resultados){
+    var agora=Date.now();
+    eans.forEach(function(cod){var nome=_ucNomeBancoLocalPorEAN_(cod)||_ucResolverValor_(_ucProdutoResolvido_,cod);_ucProdutoResolvido_[cod]={valor:nome,ts:agora};});
+    emails.forEach(function(email){var c=typeof _colabNomePorEmail_==='function'?_colabNomePorEmail_(email):'';_ucUsuarioResolvido_[email]={valor:c||_ucResolverValor_(_ucUsuarioResolvido_,email),ts:agora};});
+    if(resultados[0].status==='rejected'||resultados[0].value===false)console.warn('[AURA] Banco alternativo das coletas indisponível; nova tentativa automática.');
     return true;
-  }).catch(function(err){_ucResolverFallbackPendente_=null;console.warn('[AURA] Fallback de descrição das coletas falhou:',err&&err.message||err);return false;});
+  }).finally(function(){_ucResolverFallbackPendente_=null;});
   return _ucResolverFallbackPendente_;
 }
-// Completa os cards visíveis com o catálogo central e o cadastro oficial de colaboradores.
-// Se o Code.gs ainda não tiver o resolver rápido, faz fallback para o banco completo uma única vez.
+// Consulta somente os códigos visíveis ainda não resolvidos. Cache negativo
+// temporário evita requisições em cascata para códigos realmente inexistentes.
 function _ucEnriquecerVisiveis_(visiveis){
   visiveis=Array.isArray(visiveis)?visiveis:[];
   if(!visiveis.length||_ucEnriquecerPendente_)return;
   var eans=[],emails=[];
   visiveis.forEach(function(d){
     var cod=String(d.ean||'').replace(/\D/g,'');
-    if(cod&&_ucPrecisaResolver_(_ucProdutoResolvido_,cod))eans.push(cod);
+    if(cod&&!_ucNomeBancoLocalPorEAN_(cod)&&_ucPrecisaResolver_(_ucProdutoResolvido_,cod))eans.push(cod);
     var email=String(d.email||'').trim().toLowerCase();
     if(email&&_ucPrecisaResolver_(_ucUsuarioResolvido_,email))emails.push(email);
   });
   eans=[...new Set(eans)].slice(0,50);emails=[...new Set(emails)].slice(0,50);
   if(!eans.length&&!emails.length)return;
   var extra='&eans='+encodeURIComponent(eans.join(','))+'&emails='+encodeURIComponent(emails.join(','));
-  _ucEnriquecerPendente_=_gasGetJsonp('resolverColetasRecentes',extra,30000).then(function(r){
-    if(!r||!r.ok){return _ucEnriquecerFallbackBanco_(eans,emails);}
-    var agora=Date.now();
-    eans.forEach(function(cod){var p=r.produtos&&r.produtos[cod];_ucProdutoResolvido_[cod]={valor:p&&p.descricao?String(p.descricao):'',ts:agora};});
+  _ucEnriquecerPendente_=Promise.resolve().then(function(){return _gasGetJsonp('resolverColetasRecentes',extra,30000);}).catch(function(err){return {ok:false,erro:String(err&&err.message||err)};}).then(function(r){
+    if(!r||!r.ok){
+      console.warn('[AURA] Resolver de coletas indisponível; usando alternativa local.',r&&r.erro||((r&&r.timeout)?'timeout':'resposta inválida'));
+      return _ucEnriquecerFallbackBanco_(eans,emails);
+    }
+    var agora=Date.now(),faltantes=[];
+    eans.forEach(function(cod){var p=r.produtos&&r.produtos[cod];var nome=p&&p.descricao?String(p.descricao):'';if(nome)_ucProdutoResolvido_[cod]={valor:nome,ts:agora};else faltantes.push(cod);});
     emails.forEach(function(email){var nome=r.usuarios&&r.usuarios[email];_ucUsuarioResolvido_[email]={valor:nome?String(nome):'',ts:agora};});
-    _ucDados.forEach(function(d){
-      var cod=String(d.ean||'').replace(/\D/g,'');var nome=cod&&_ucResolverValor_(_ucProdutoResolvido_,cod);if(nome)d.nome=nome;
-      var email=String(d.email||'').trim().toLowerCase(),oficial=email&&_ucResolverValor_(_ucUsuarioResolvido_,email);if(oficial)d.nomeColeta=oficial;
-    });
-    // Re-renderiza sempre: podem ter chegado novas coletas enquanto o resolver respondia.
-    if(typeof currentTabName!=='undefined'&&currentTabName==='dashboard')_ucFiltrar();
+    if(faltantes.length)return _ucEnriquecerFallbackBanco_(faltantes,[]);
     return true;
-  }).catch(function(err){console.warn('[AURA] Não foi possível completar os nomes das coletas recentes:',err&&err.message||err);return false;}).finally(function(){_ucEnriquecerPendente_=null;});
+  }).catch(function(err){
+    console.warn('[AURA] Falha ao completar nomes das coletas recentes:',err&&err.message||err);
+    var agora=Date.now();
+    eans.forEach(function(cod){if(!_ucResolverValor_(_ucProdutoResolvido_,cod))_ucProdutoResolvido_[cod]={valor:'',ts:agora};});
+    emails.forEach(function(email){if(!_ucResolverValor_(_ucUsuarioResolvido_,email))_ucUsuarioResolvido_[email]={valor:'',ts:agora};});
+    return false;
+  }).finally(function(){
+    _ucEnriquecerPendente_=null;
+    _ucAplicarNomesResolvidos_(_ucDados);
+    if(typeof currentTabName!=='undefined'&&currentTabName==='dashboard')_ucFiltrar();
+  });
   return _ucEnriquecerPendente_;
 }
 function _ucAbrirCadastroUser(email){
@@ -6876,7 +6866,7 @@ async function renderUltimasColetas(forceRefresh) {
         }
 
         // nome do produto pelo banco (EAN → nome)
-        var nome = banco[ean] || '(produto não encontrado)';
+        var nome = _ucNomeBancoLocalPorEAN_(ean) || _ucResolverValor_(_ucProdutoResolvido_,ean) || '(produto não encontrado)';
 
         // timestamp de coleta
         var tsDate = null;
@@ -6891,7 +6881,7 @@ async function renderUltimasColetas(forceRefresh) {
         var origem = String((c[ciOrigem]&&c[ciOrigem].f)||(c[ciOrigem]&&c[ciOrigem].v)||'').trim();
         var viaNFe = /^NFE:/i.test(origem);
         var nfeChave = viaNFe ? String(origem.split(':')[1]||'') : '';
-        var nomeColeta = _ucResolveNome(email);
+        var nomeColeta = _ucResolverValor_(_ucUsuarioResolvido_,email) || _ucResolveNome(email);
         _ucDados.push({ ean: ean, nome: nome, setor: setor, qtde: qtde, dias: dias, valStr: valStr, ts: tsDate, email: email, nomeColeta: nomeColeta, origem:origem, viaNFe:viaNFe, nfeChave:nfeChave });
         } catch(errLinha) {
           // Uma linha com dado inesperado não pode derrubar a lista inteira.
@@ -6921,6 +6911,7 @@ async function renderUltimasColetas(forceRefresh) {
 }
 
 function _ucFiltrar() {
+  _ucAplicarNomesResolvidos_(_ucDados);
   var urgFilt = (document.getElementById('ucFiltroUrgencia')||{}).value || '';
   var setorFilt = (document.getElementById('ucFiltroSetor')||{}).value || '';
   var colab = (document.getElementById('ucFiltroColaborador')||{}).value || '';
@@ -6942,7 +6933,11 @@ function _ucFiltrar() {
   var el = document.getElementById('ucGrid');
   if (!el) return;
 
-  var dados = _ucDados.slice();
+  var mostrarAntigos=!!((document.getElementById('ucMostrarAntigos')||{}).checked);
+  var dados = _ucDados.filter(function(d){
+    d.dias=daysDiff(d.valStr);
+    return d.dias===null?urgFilt==='sem-data':(d.dias>=0||mostrarAntigos);
+  });
 
   // Filtrar por urgência
   if (urgFilt) {
@@ -6989,7 +6984,7 @@ function _ucFiltrar() {
   }
 
   var statusCor = { vencido:'#ef4444', critico:'#f97316', urgente:'#fbbf24', atencao:'#60a5fa', ok:'#34d399' };
-  var statusLbl = { vencido:'Vencido', critico:'Crítico', urgente:'Urgente', atencao:'Atenção', ok:'OK' };
+  var statusLbl = { vencido:'Vencido', critico:'0–10 dias', urgente:'11–20 dias', atencao:'21–30 dias', ok:'+30 dias', 'sem-data':'Sem validade' };
 
   el.innerHTML = exibir.map(function(d) {
     var s = statusFromDays(d.dias);
@@ -7064,6 +7059,7 @@ setTimeout(_ucIniciarAutoRefresh,1500);
 function filtrarSetor(setor){
   setorAtivo=(setorAtivo===setor)?'':setor;
   var s=document.getElementById('fSetor');if(s)s.value=setorAtivo;
+  var st=document.getElementById('fStatus'),ma=document.getElementById('chkMostrarAntigos'),mr=document.getElementById('chkMostrarResolvidos');if(st)st.value='';if(ma)ma.checked=false;if(mr)mr.checked=false;_multiStatusFilter=null;
   if(currentTabName!=='estoque')auraNav(document.getElementById('navEstoque'),'estoque');
   else renderEstoque();
   atualizarSetorGridDestaque();
@@ -7083,16 +7079,16 @@ function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').
 // Quanto MAIS LONGE do vencimento (cheio), ponteiro mais à DIREITA (zona verde).
 // Quanto MAIS PERTO ou VENCIDO (vazio), ponteiro mais à ESQUERDA (zona vermelha).
 function speedometerSVG(days, s, hideCenterLabel){
-  var MAX_DAYS=15;
+  var MAX_DAYS=40;
   var clampedDays=days===null?0:Math.max(0,Math.min(MAX_DAYS,days));
   var needleAngle=210+(clampedDays/MAX_DAYS)*120;
   var rad=function(deg){return deg*Math.PI/180;};
   var cx=44,cy=44,r=32;
   var zones=[
-    {from:210,to:240,color:'#ef4444'}, // critico/vencido (perto/vazio)
-    {from:240,to:265,color:'#f97316'}, // urgente
-    {from:265,to:295,color:'#fbbf24'}, // atencao
-    {from:295,to:330,color:'#34d399'}  // ok (longe do vencimento/cheio)
+    {from:210,to:240,color:'#ef4444'}, // 0–10 dias
+    {from:240,to:270,color:'#f97316'}, // 11–20 dias
+    {from:270,to:300,color:'#fbbf24'}, // 21–30 dias
+    {from:300,to:330,color:'#34d399'}  // ok (longe do vencimento/cheio)
   ];
   function arcPath(from,to,radius){
     var x1=cx+radius*Math.cos(rad(from));
@@ -7116,10 +7112,7 @@ function speedometerSVG(days, s, hideCenterLabel){
 
 
 function renderMetrics(){
-  var c={vencido:0,critico:0,urgente:0,atencao:0,ok:0};
-  var aguarda=products.filter(function(p){return(p.status||'').toLowerCase().includes('aguard');}).length;
-  products.forEach(function(p){var s=statusFromDays(daysDiff(p.validade));if(s in c)c[s]++;});
-  var al=c.vencido+c.critico;
+  var o=auraResumoOperacional_(products,getResolvidos(),_auraZeroConfirmadoIndex_()),c=o.c;
   function mc(lbl,val,cls,filt){
     var color=cls==='danger'?'var(--red)':cls==='warn'?'var(--amber)':cls==='ok'?'var(--green)':cls==='info'?'var(--blue)':'var(--tx)';
     var style=filt?'cursor:pointer;transition:border-color .15s;':'';
@@ -7131,13 +7124,13 @@ function renderMetrics(){
       +'</div>';
   }
   document.getElementById('metrics').innerHTML=
-    mc('Total',products.length,'','todos')+
+    mc('Lotes ativos',o.ativos,'','todos')+
     mc('Vencidos',c.vencido,'danger','vencido')+
-    mc('Critico 3d',c.critico,'danger','critico')+
-    mc('Urgente 7d',c.urgente,'warn','urgente')+
-    mc('Atencao 15d',c.atencao,'warn','atencao')+
+    mc('Crítico 0–10d',c.critico,'danger','critico')+
+    mc('Urgente 11–20d',c.urgente,'warn','urgente')+
+    mc('Atenção 21–30d',c.atencao,'warn','atencao')+
     mc('OK',c.ok,'ok','ok')+
-    mc('Aguardando',aguarda,'info','aguardando');
+    mc('Sem validade',c['sem-data'],'info','sem-data');
 }
 
 // filtro multi-status (usado pelos hero cards)
@@ -7152,16 +7145,17 @@ function filtrarTudo(){
   _multiStatusFilter=null;setorAtivo='';
   var q=document.getElementById('fBusca'),s=document.getElementById('fSetor'),st=document.getElementById('fStatus');
   if(q)q.value='';if(s)s.value='';if(st)st.value='';
+  var ma=document.getElementById('chkMostrarAntigos'),mr=document.getElementById('chkMostrarResolvidos');if(ma)ma.checked=false;if(mr)mr.checked=false;
   atualizarSetorGridDestaque();_abrirEstoqueFiltrado_();
 }
 function filtrarAtencaoGeral(){
-  _multiStatusFilter=['vencido','critico','urgente','atencao'];
+  _multiStatusFilter=['critico','urgente','atencao'];
   var q=document.getElementById('fBusca'),s=document.getElementById('fSetor'),st=document.getElementById('fStatus');
   if(q)q.value='';if(s)s.value='';if(st)st.value='';
   _abrirEstoqueFiltrado_();
 }
 function filtrarRisco(){
-  _multiStatusFilter=['vencido','critico','urgente'];
+  _multiStatusFilter=['critico','urgente'];
   var q=document.getElementById('fBusca'),s=document.getElementById('fSetor'),st=document.getElementById('fStatus');
   if(q)q.value='';if(s)s.value='';if(st)st.value='';
   _abrirEstoqueFiltrado_();
@@ -7170,7 +7164,8 @@ function filtrarMetrica(filt){
   _multiStatusFilter=null;
   if(filt==='todos'){filtrarTudo();return;}
   var q=document.getElementById('fBusca'),s=document.getElementById('fSetor'),st=document.getElementById('fStatus');
-  if(q)q.value='';if(s)s.value='';if(st)st.value=filt;
+  if(q)q.value='';if(s)s.value='';if(st)st.value=filt;setorAtivo='';
+  var ma=document.getElementById('chkMostrarAntigos'),mr=document.getElementById('chkMostrarResolvidos');if(ma)ma.checked=filt==='vencido';if(mr)mr.checked=false;
   _abrirEstoqueFiltrado_();
 }
 
@@ -14810,15 +14805,9 @@ function renderRelatorio(){
   var fmtR=function(v){return'R$ '+(v||0).toFixed(2).replace('.',',');};
 
   // ── Seção 1: Situação atual do estoque ─────────────────────────────────
-  var c={vencido:0,critico:0,urgente:0,atencao:0,ok:0};
-  var aguarda=0;
-  products.forEach(function(p){
-    if((p.status||'').toLowerCase().includes('aguard')){aguarda++;return;}
-    var s=statusFromDays(daysDiff(p.validade));
-    if(s in c)c[s]++;
-    else aguarda++;
-  });
-  var totalProdutos=products.length||1;
+  var resumo=auraResumoOperacional_(products,getResolvidos(),_auraZeroConfirmadoIndex_());
+  var c=resumo.c,aguarda=c['sem-data'];
+  var totalProdutos=(resumo.ativos+c.vencido+aguarda)||1;
   var situEl=document.getElementById('relSituacao');
   if(situEl){
     function situCard(label,val,sub,colorVar,pct){
@@ -14831,12 +14820,12 @@ function renderRelatorio(){
       +'</div>';
     }
     situEl.innerHTML=
-      situCard('Já vencidos',c.vencido,'Devem ser retirados','var(--red)')+
-      situCard('Vencem em 3 dias',c.critico,'Urgência máxima','var(--red)')+
-      situCard('Vencem em 7 dias',c.urgente,'Priorizar venda','var(--amber)')+
-      situCard('Vencem em 15 dias',c.atencao,'Ficar de olho','var(--amber)')+
+      situCard('Vencidos a conferir',c.vencido,'Saldo registrado; verificar retirada','var(--red)')+
+      situCard('Vencem em 0–10 dias',c.critico,'Urgência máxima','var(--red)')+
+      situCard('Vencem em 11–20 dias',c.urgente,'Priorizar venda','var(--amber)')+
+      situCard('Vencem em 21–30 dias',c.atencao,'Ficar de olho','var(--amber)')+
       situCard('OK (prazo normal)',c.ok,'Sem ação necessária','var(--green)')+
-      situCard('Sem data cadastrada',aguarda,'Aguardando lançamento','var(--tx2)');
+      situCard('Sem data cadastrada',aguarda,'Validar cadastro','var(--tx2)');
   }
 
   // ── Seção 2: O que você pode recuperar financeiramente ──────────────────
@@ -16609,7 +16598,7 @@ function salvarEstoqueLote(cod,validade,inputEl){
       if(lote)lote.qtde=novoEstoque;
       saveProd();
       mostrarToast('Estoque do lote atualizado.','ok');
-      abrirProdutoModal(cod);
+      abrirProdutoModal(cod,true);
       renderEstoque();
       typeof renderDashboard==='function'&&renderDashboard();
     }else{
@@ -16623,13 +16612,17 @@ function salvarEstoqueLote(cod,validade,inputEl){
 
 // v6.75 — modal de Estoque com auditoria de coleta por lote (nome + dia + hora)
 // Abre o modal de produto agrupado (clique no card de Estoque), populando custo/venda/estoque/lotes/setor
-function abrirProdutoModal(cod){
+function abrirProdutoModal(cod,manterHistorico){
   cod=(cod||'').trim();
   if(!cod)return;
   var lotes=(typeof estoqueLotesPorCodigo_==='function'?estoqueLotesPorCodigo_(cod):products.filter(function(p){return(p.cod||'').trim()===cod;}));
   if(!lotes.length)return;
+  var hist=document.getElementById('pmMostrarHistorico');
+  if(hist&&!manterHistorico)hist.checked=!!((document.getElementById('chkMostrarAntigos')||{}).checked||(document.getElementById('chkMostrarResolvidos')||{}).checked||(document.getElementById('fStatus')||{}).value==='sem-data');
+  var todosLotes=lotes.slice(),rs=getResolvidos(),zi=_auraZeroConfirmadoIndex_();
+  if(!hist||!hist.checked)lotes=lotes.filter(function(p){var d=daysDiff(p.validade);return d!==null&&d>=0&&auraLoteAtivoVisual_(p,rs,zi);});
   window._pmCodAtual=cod;
-  var principal=lotes[0];
+  var principal=lotes[0]||todosLotes[0];
   var pmFotoAbrirToken=++_pmFotoBuscaToken;
 
   document.getElementById('pmNome').innerHTML='<i class="ti ti-package"></i> '+escHtml(cleanNome(principal.nome||'Produto'));
@@ -16671,7 +16664,7 @@ function abrirProdutoModal(cod){
     var db=daysDiff(b.validade);db=db===null?99999:db;
     return da-db;
   });
-  document.getElementById('pmLotes').innerHTML=lotesOrdenados.map(function(p){
+  document.getElementById('pmLotes').innerHTML=!lotesOrdenados.length?'<div style="color:var(--tx2);padding:8px">Nenhum lote ativo. Marque Mostrar histórico para consultar os demais.</div>':lotesOrdenados.map(function(p){
     var days=daysDiff(p.validade);
     var s=days===null?'sem-data':statusFromDays(days);
     var validadeAttr=escHtml(p.validade||'');
@@ -17774,7 +17767,7 @@ function _auraEstoqueThumbShowEmpty(imgEl) {
 function limparFiltrosEstoqueUnificado_(){
   _multiStatusFilter=null;setorAtivo='';
   var q=document.getElementById('fBusca'),s=document.getElementById('fSetor'),st=document.getElementById('fStatus'),mr=document.getElementById('chkMostrarResolvidos');
-  if(q)q.value='';if(s)s.value='';if(st)st.value='';if(mr)mr.checked=true;
+  if(q)q.value='';if(s)s.value='';if(st)st.value='';if(mr)mr.checked=false;var ma=document.getElementById('chkMostrarAntigos');if(ma)ma.checked=false;
   atualizarSetorGridDestaque();renderEstoque();
 }
 function _estoqueUnificadoLoteStatus_(d){
@@ -17782,7 +17775,7 @@ function _estoqueUnificadoLoteStatus_(d){
   if(d<0)return{txt:'Vencido há '+Math.abs(d)+'d',cor:'#ef4444'};
   if(d===0)return{txt:'Vence hoje',cor:'#ef4444'};
   if(d===1)return{txt:'Amanhã',cor:'#f97316'};
-  return{txt:'Faltam '+d+'d',cor:d<=3?'#f97316':d<=7?'#fbbf24':d<=15?'#f59e0b':'#34d399'};
+  return{txt:'Faltam '+d+'d',cor:d<=10?'#f97316':d<=20?'#fbbf24':d<=30?'#f59e0b':'#34d399'};
 }
 function _estoqueUnificadoBipCompact_(bip){
   if(!bip)return 'Coleta não localizada';
@@ -17843,6 +17836,15 @@ function _estoqueUnificadoLoteHtml_(lote,resolvidos,zeroIdx){
     +'<span class="estoque-unico-lote-qtd">'+(Number(lote.qtde)||0)+' un</span>'
     +'</div>';
 }
+function auraLoteFiltroEstoque_(p,status,multi,mostrarAntigos,mostrarResolvidos,resolvidos,zeroIdx){
+  var d=daysDiff(p.validade),st=statusFromDays(d),ativo=auraLoteAtivoVisual_(p,resolvidos,zeroIdx);
+  if(!mostrarResolvidos&&!ativo)return false;
+  if(d===null&&status!=='sem-data')return false;
+  if(d!==null&&d<0&&!mostrarAntigos&&status!=='vencido')return false;
+  if(multi)return multi.indexOf(st)>=0;
+  if(status==='aguardando')return d!==null&&d>=0&&String(p.status||'').toLowerCase().includes('aguard');
+  return !status||st===status;
+}
 function renderEstoque(){
   garantirDadosBipagem();
   var container=document.getElementById('estoqueGrid');if(!container)return;
@@ -17851,13 +17853,14 @@ function renderEstoque(){
   var setorSel=document.getElementById('fSetor');if(setorAtivo&&setorSel)setorSel.value=setorAtivo;
   var setor=setorAtivo||String((setorSel||{}).value||'');
   var mostrarResolvidos=!!((document.getElementById('chkMostrarResolvidos')||{}).checked);
+    var mostrarAntigos=!!((document.getElementById('chkMostrarAntigos')||{}).checked);
   var resolvidos=getResolvidos(),promoAtivas=getPromoAtivas(),zeroIdx=_auraZeroConfirmadoIndex_();
 
   var base=products.filter(function(p){
     var nomeNorm=normNome(p.nome||'');if(!nomeNorm)return false;
     if(busca&&!matchBusca(nomeNorm,p.cod,busca))return false;
     if(setor&&p.setor!==setor)return false;
-    if(!mostrarResolvidos&&_auraLoteResolvido_(p,resolvidos,zeroIdx))return false;
+    if(!auraLoteFiltroEstoque_(p,status,_multiStatusFilter,mostrarAntigos,mostrarResolvidos,resolvidos,zeroIdx))return false;
     return true;
   });
 
@@ -17865,16 +17868,7 @@ function renderEstoque(){
   base.forEach(function(p,i){var k=(p.cod||'').trim()||('__semcod_'+i);if(!gruposMap[k]){gruposMap[k]={cod:(p.cod||'').trim(),lotes:[]};ordem.push(k);}gruposMap[k].lotes.push(p);});
   var grupos=ordem.map(function(k){return gruposMap[k];});
 
-  function loteCasaFiltro(p){
-    var resolvido=_auraLoteResolvido_(p,resolvidos,zeroIdx);
-    if(resolvido&&(_multiStatusFilter||status))return false;
-    var st=statusFromDays(daysDiff(p.validade));
-    if(_multiStatusFilter)return _multiStatusFilter.indexOf(st)>=0;
-    if(!status)return true;
-    if(status==='aguardando')return String(p.status||'').toLowerCase().indexOf('aguard')>=0;
-    return st===status;
-  }
-  grupos=grupos.filter(function(g){return g.lotes.some(loteCasaFiltro);});
+  // Cada lote já foi filtrado individualmente acima.
   function grupoResolvido_(g){return g.lotes.length>0&&g.lotes.every(function(p){return _auraLoteResolvido_(p,resolvidos,zeroIdx);});}
   grupos.sort(function(a,b){
     var ra=grupoResolvido_(a),rb=grupoResolvido_(b);if(ra!==rb)return ra?1:-1;
@@ -17884,7 +17878,7 @@ function renderEstoque(){
 
   var nota=document.getElementById('estoqueFiltroNota');
   if(nota){
-    var partes=[];if(setor)partes.push('Setor: <b>'+escHtml(setor)+'</b>');if(status)partes.push('Status: <b>'+escHtml(status)+'</b>');if(_multiStatusFilter)partes.push('Risco: <b>'+_multiStatusFilter.join(', ')+'</b>');if(busca)partes.push('Busca: <b>'+escHtml(busca)+'</b>');
+    var partes=[];if(setor)partes.push('Setor: <b>'+escHtml(setor)+'</b>');if(status)partes.push('Status: <b>'+escHtml(({critico:'0–10 dias',urgente:'11–20 dias',atencao:'21–30 dias',ok:'Acima de 30 dias',vencido:'Histórico vencido','sem-data':'Sem validade',aguardando:'Aguardando'})[status]||status)+'</b>');if(_multiStatusFilter)partes.push('Risco: <b>'+_multiStatusFilter.join(', ')+'</b>');if(busca)partes.push('Busca: <b>'+escHtml(busca)+'</b>');
     nota.classList.toggle('show',!!partes.length);nota.innerHTML=partes.length?('<i class="ti ti-filter"></i> '+partes.join(' · ')+' · '+grupos.length+' produto(s)'):'';
   }
   if(!grupos.length){container.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-size:13px"><i class="ti ti-package-off" style="font-size:36px;display:block;margin-bottom:10px;opacity:.4"></i>Nenhum produto encontrado com estes filtros.</div>';return;}
@@ -17894,7 +17888,7 @@ function renderEstoque(){
     var p=lotes[0],idx=products.indexOf(p),days=daysDiff(p.validade),s=statusFromDays(days),hdrCls='urg-card-header status-'+(days===null?'none':s),badgeSt='status-'+(days===null?'none':s);
     var barras=(grupo.cod||'').replace(/[^0-9]/g,''),forn=p.fornecedor||bancoFornecedor[barras]||bancoFornecedorNome[normNome(p.nome||'')]||'—';
     var total=lotes.reduce(function(a,x){return a+(Number(x.qtde)||0);},0),qb=qtdeBadge(total,badgeSt,total+' unidades em estoque');
-    var venceCor=days===null?'var(--tx2)':days<=0?'#ef4444':days<=3?'#f97316':days<=7?'#fbbf24':'var(--tx)';
+    var venceCor=days===null?'var(--tx2)':days<=0?'#ef4444':days<=10?'#f97316':days<=20?'#fbbf24':'var(--tx)';
     var venceTxt=days===null?'Sem data':days<0?'Vencido '+Math.abs(days)+'d':days===0?'Vence hoje':days===1?'Amanhã':'Faltam '+days+'d';
     var venceExt=days===null?'Sem data':days<0?'Vencido há '+Math.abs(days)+' dias':days===0?'Vence hoje':days===1?'Vence amanhã':'Faltam '+days+' dias';
     var custo=Number(p.custo||bancoCusto[barras]||0)||0,precoNormal=Number(p.precoNormal||0)||0;
@@ -18338,12 +18332,13 @@ function _auraOnScanSuccess(code) {
     var setorSel=document.getElementById('fSetor');if(typeof setorAtivo!=='undefined'&&setorAtivo&&setorSel)setorSel.value=setorAtivo;
     var setor=(typeof setorAtivo!=='undefined'&&setorAtivo)||String((setorSel||{}).value||'');
     var mostrarResolvidos=!!((document.getElementById('chkMostrarResolvidos')||{}).checked);
+    var mostrarAntigos=!!((document.getElementById('chkMostrarAntigos')||{}).checked);
     var multi=(typeof _multiStatusFilter!=='undefined'&&_multiStatusFilter)?_multiStatusFilter.slice():null;
     var resolvidos=typeof getResolvidos==='function'?getResolvidos():[];
     var promoAtivas=typeof getPromoAtivas==='function'?getPromoAtivas():[];
     var zeroIdx=typeof _auraZeroConfirmadoIndex_==='function'?_auraZeroConfirmadoIndex_():{};
 
-    var stateKey=[busca,status,setor,mostrarResolvidos?'1':'0',multi?multi.join(','):'',perf.len,
+    var stateKey=[busca,status,setor,mostrarAntigos?'1':'0',mostrarResolvidos?'1':'0',new Date().toDateString(),new Date().getHours()>=21?'21h':'dia',multi?multi.join(','):'',perf.len,
       resolvidos.length,promoAtivas.length,Object.keys(zeroIdx||{}).length].join('|');
     if(!force&&!perf.dirty&&perf.complete&&perf.lastKey===stateKey)return;
     perf.lastKey=stateKey;perf.dirty=false;perf.complete=false;
@@ -18366,22 +18361,10 @@ function _auraOnScanSuccess(code) {
       for(var li=0;li<baseG.lotes.length;li++){
         var p=baseG.lotes[li];
         if(setor&&p.setor!==setor)continue;
-        if(!mostrarResolvidos&&typeof _auraLoteResolvido_==='function'&&_auraLoteResolvido_(p,resolvidos,zeroIdx))continue;
+        if(!auraLoteFiltroEstoque_(p,status,multi,mostrarAntigos,mostrarResolvidos,resolvidos,zeroIdx))continue;
         vis.push(p);
       }
       if(!vis.length)continue;
-      var casa=false;
-      for(var vi=0;vi<vis.length;vi++){
-        var lp=vis[vi];
-        var resolvido=typeof _auraLoteResolvido_==='function'&&_auraLoteResolvido_(lp,resolvidos,zeroIdx);
-        if(resolvido&&(multi||status))continue;
-        var st=typeof statusFromDays==='function'?statusFromDays(daysDiff(lp.validade)):'';
-        if(multi){if(multi.indexOf(st)>=0){casa=true;break;}}
-        else if(!status){casa=true;break;}
-        else if(status==='aguardando'){if(String(lp.status||'').toLowerCase().indexOf('aguard')>=0){casa=true;break;}}
-        else if(st===status){casa=true;break;}
-      }
-      if(!casa)continue;
       var min=99999;
       for(var mi=0;mi<vis.length;mi++){var md=daysDiff(vis[mi].validade);md=md===null?99999:md;if(md<min)min=md;}
       grupos.push({cod:baseG.cod,lotes:vis,minDays:min,firstIndex:perf.indexByObj.get(vis[0])||0});
@@ -18392,7 +18375,7 @@ function _auraOnScanSuccess(code) {
 
     var nota=document.getElementById('estoqueFiltroNota');
     if(nota){
-      var partes=[];if(setor)partes.push('Setor: <b>'+escHtml(setor)+'</b>');if(status)partes.push('Status: <b>'+escHtml(status)+'</b>');if(multi)partes.push('Risco: <b>'+multi.join(', ')+'</b>');if(busca)partes.push('Busca: <b>'+escHtml(busca)+'</b>');
+      var partes=[];if(setor)partes.push('Setor: <b>'+escHtml(setor)+'</b>');if(status)partes.push('Status: <b>'+escHtml(({critico:'0–10 dias',urgente:'11–20 dias',atencao:'21–30 dias',ok:'Acima de 30 dias',vencido:'Histórico vencido','sem-data':'Sem validade',aguardando:'Aguardando'})[status]||status)+'</b>');if(multi)partes.push('Risco: <b>'+multi.join(', ')+'</b>');if(busca)partes.push('Busca: <b>'+escHtml(busca)+'</b>');
       nota.classList.toggle('show',!!partes.length);nota.innerHTML=partes.length?('<i class="ti ti-filter"></i> '+partes.join(' · ')+' · '+grupos.length+' produto(s)'):'';
     }
     if(!grupos.length){container.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-size:13px"><i class="ti ti-package-off" style="font-size:36px;display:block;margin-bottom:10px;opacity:.4"></i>Nenhum produto encontrado com estes filtros.</div>';perf.complete=true;return;}
@@ -18405,7 +18388,7 @@ function _auraOnScanSuccess(code) {
       var barras=(grupo.cod||'').replace(/[^0-9]/g,''),forn=p.fornecedor||bancoFornecedor[barras]||bancoFornecedorNome[normNome(p.nome||'')]||'—';
       var total=0;for(var qi=0;qi<lotes.length;qi++)total+=(Number(lotes[qi].qtde)||0);
       var qb=qtdeBadge(total,badgeSt,total+' unidades em estoque');
-      var venceCor=days===null?'var(--tx2)':days<=0?'#ef4444':days<=3?'#f97316':days<=7?'#fbbf24':'var(--tx)';
+      var venceCor=days===null?'var(--tx2)':days<=0?'#ef4444':days<=10?'#f97316':days<=20?'#fbbf24':'var(--tx)';
       var venceTxt=days===null?'Sem data':days<0?'Vencido '+Math.abs(days)+'d':days===0?'Vence hoje':days===1?'Amanhã':'Faltam '+days+'d';
       var venceExt=days===null?'Sem data':days<0?'Vencido há '+Math.abs(days)+' dias':days===0?'Vence hoje':days===1?'Vence amanhã':'Faltam '+days+' dias';
       var custo=Number(p.custo||bancoCusto[barras]||0)||0,precoNormal=Number(p.precoNormal||0)||0;
@@ -18510,14 +18493,14 @@ function _auraOnScanSuccess(code) {
   function auraPrepararAba_(name){
     if(name==='dashboard'){
       if(!_auraDashboardCarregado_&&!_auraSyncInFlight_)syncAll('dashboard');
-      auraCarregarDadosCloudDaAba_('dashboard',['buscarEncerradas','buscarSetorCorrigido']);
+      auraCarregarDadosCloudDaAba_('dashboard',['buscarEncerradas','buscarSetorCorrigido','buscarResolvidos']).then(function(){if(currentTabName==='dashboard')renderDashboard();});
       // O cadastro oficial é necessário para identificar corretamente quem fez as coletas recentes.
       carregarColaboradoresUniversal_(false).then(function(){if(currentTabName==='dashboard'&&typeof _ucFiltrar==='function')_ucFiltrar();});
       if(typeof _ucDados!=='undefined'&&_ucDados.length&&typeof _ucEnriquecerVisiveis_==='function')_ucEnriquecerVisiveis_(_ucDados.slice(0,30));
     }else if(name==='estoque'){
       renderEstoqueFast_(false); // exibe o snapshot local enquanto atualiza
       Promise.all([auraGarantirBaseCompleta_(),auraGarantirSetores_()]).then(function(r){if(r[0]&&currentTabName==='estoque')renderEstoqueFast_(false);else if(!r[0])mostrarToast('Não foi possível atualizar o catálogo agora. Tente Sincronizar.','err');});
-      auraCarregarDadosCloudDaAba_('estoque',['buscarPromoAtivas','buscarEncerradas']).then(function(){if(currentTabName==='estoque')renderEstoqueFast_(false);});
+      auraCarregarDadosCloudDaAba_('estoque',['buscarPromoAtivas','buscarEncerradas','buscarResolvidos']).then(function(){if(currentTabName==='estoque')renderEstoqueFast_(true);});
     }else if(name==='nfe'){
       auraGarantirBancoESetores_().then(function(ok){if(currentTabName!=='nfe')return;if(!ok)mostrarToast('Banco de produtos indisponível; confira a conexão e tente novamente.','err');nfeInit_();});
     }else if(name==='cobertura'){
@@ -18751,5 +18734,7 @@ console.info('[AURA] preço por validade v7.10 — bipe/Estoque mostra venda nor
   [['nfeImportarXml_','Conferência NF-e','Importou XML da NF-e'],['nfeSalvar_','Conferência NF-e','Solicitou gravação das validades da NF-e'],['salvarEntradaCeasa','Entrada CEASA','Salvou entrada CEASA'],['afSalvarAcao_','Dossiê de fornecedor','Salvou ou atualizou dossiê'],['cfSalvarAcao_','Negociação com fornecedor','Salvou negociação'],['salvarEstoqueLote','Estoque','Atualizou estoque do lote'],['criarTarefa','Tarefas','Criou tarefa'],['encerrarPromo','Antecipação de encarte','Encerrou promoção'],['reativarPromo','Antecipação de encarte','Reativou promoção'],['salvarModModal','Modalidades','Salvou modalidade']].forEach(function(x){wrap_(x[0],x[1],x[2]);});
 })();
 </script>
+<script>console.log("[AURA] v7.58 — Coletas Recentes: descrições e colaboradores preservados no refresh; fallback de catálogo");</script>
+<script>console.info('[AURA] v7.59 — faixas 10/20/30 dias, histórico opcional e métricas de exposição sem baixa fictícia');</script>
 </body>
 </html>
