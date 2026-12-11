@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- AURA System v7.60 — Conferência NF-e colaborativa e histórico otimizado (backend v8.73), sobre v7.59 -->
 <!-- AURA System v7.59 — faixas 10/20/30, histórico opcional, métricas de exposição; base v7.58 -->
 <!-- AURA build v7.34 — Chart.js carregado sem bloquear a leitura inicial -->
 <!-- AURA DOSSIÊ TELECON v6.99 — relatório original sempre como Anexo I + compactação apenas de áreas em branco -->
@@ -3751,7 +3752,7 @@ function toggleTheme() {
             <div class="nfe-hist-title"><i class="ti ti-history"></i> Histórico geral de Conferência NF-e</div>
             <div class="nfe-hist-sub">Visão administrativa da AURA com todas as NF-e lançadas por todos os usuários. Abra uma nota para consultar produtos, vínculos, setores, validades e quantidades registradas.</div>
           </div>
-          <button class="btn" id="nfeHistAtualizarBtn" onclick="nfeHistoricoGeralCarregar_(true)"><i class="ti ti-refresh"></i> Atualizar histórico</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="nfeHistAtualizarBtn" onclick="nfeHistoricoGeralCarregar_(true)"><i class="ti ti-refresh"></i> Atualizar histórico</button><button class="btn" onclick="nfeHistReconciliar873_(this)"><i class="ti ti-link"></i> Reconciliar cadastros</button></div>
         </div>
         <div class="nfe-hist-kpis">
           <div class="nfe-hist-kpi"><span>NF-e no histórico</span><b id="nfeHistKpiNotas">0</b></div>
@@ -3760,17 +3761,17 @@ function toggleTheme() {
           <div class="nfe-hist-kpi"><span>Lotes / validades</span><b id="nfeHistKpiLotes">0</b></div>
         </div>
         <div class="nfe-hist-filters">
-          <input id="nfeHistBusca" placeholder="Buscar NF, fornecedor, chave, CNPJ ou usuário" oninput="nfeHistoricoGeralRender_()">
-          <select id="nfeHistOperadorFiltro" onchange="nfeHistoricoGeralRender_()"><option value="">Todos os usuários</option></select>
-          <select id="nfeHistStatusFiltro" onchange="nfeHistoricoGeralRender_()"><option value="">Todos os status</option></select>
+          <input id="nfeHistBusca" placeholder="Buscar NF, fornecedor, chave, CNPJ ou usuário" oninput="nfeHistResetPagina873_()">
+          <select id="nfeHistOperadorFiltro" onchange="nfeHistResetPagina873_()"><option value="">Todos os usuários</option></select>
+          <select id="nfeHistStatusFiltro" onchange="nfeHistResetPagina873_()"><option value="">Todos os status</option></select>
         </div>
         <div class="nfe-hist-table-wrap">
           <table class="nfe-hist-table">
-            <thead><tr><th>NF</th><th>Fornecedor</th><th>Emissão</th><th>Conferida em</th><th>Recebido por</th><th>Status</th><th>Itens</th><th>Lotes</th><th>Fonte</th><th>Chave</th><th></th></tr></thead>
+            <thead><tr><th>NF</th><th>Fornecedor</th><th>Emissão</th><th>Conferida em</th><th>Conferentes / responsável</th><th>Status</th><th>Itens</th><th>Lotes</th><th>Fonte</th><th>Chave</th><th></th></tr></thead>
             <tbody id="nfeHistBody"><tr><td colspan="11"><div class="nfe-hist-empty">Carregando histórico...</div></td></tr></tbody>
           </table>
         </div>
-        <div class="nfe-hist-count" id="nfeHistCount">Aguardando consulta.</div>
+        <div class="nfe-hist-count" id="nfeHistCount">Aguardando consulta.</div><div id="nfeHistPag873" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:8px"></div>
       </div>
     </div>
   </div>
@@ -12108,6 +12109,7 @@ async function nfeBuscarChave_(){
   if(mesma&&local.dirty&&!local.serverConflict){_nfeNota=local.nota;nfePrepararItens_(_nfeNota);nfeRenderNota_();nfeAgendarSyncServidorAura_(true);if(b){b.disabled=false;b.innerHTML='<i class="ti ti-search"></i> Ler NF-e';}nfeStatus_('ok','Conferência recuperada da memória deste PC e sincronizando com o servidor.');return;}
   nfeStatus_('','Procurando rascunho compartilhado desta NF-e...');var srv=await nfeObterRascunhoServidorAura_(ch);
   if(srv&&srv.encontrado&&srv.nota){
+    if(srv.nota._auraLive){if(b){b.disabled=false;b.innerHTML='<i class="ti ti-search"></i> Ler NF-e';}nfeStatus_('ok','Conferência compartilhada: acompanhe ao vivo pelo histórico. Para alterar, utilize o Coleta.');nfeHistoricoGeralAbrir_(ch);return;}
     if(mesma&&local.serverConflict){var usarServidor=confirm('Existe uma versão mais nova desta NF-e no servidor.\n\nOK = abrir a versão do servidor.\nCancelar = manter a versão deste PC e sincronizá-la por cima do servidor.');if(!usarServidor){local.serverConflict=false;local.serverVersion=Number(srv.versao)||Number(local.serverVersion)||0;nfeEscreverRascunhoAura_(local);_nfeNota=local.nota;nfePrepararItens_(_nfeNota);nfeRenderNota_();nfeAgendarSyncServidorAura_(true);if(b){b.disabled=false;b.innerHTML='<i class="ti ti-search"></i> Ler NF-e';}return;}}
     if(!mesma||Number(srv.versao||0)>Number(local.serverVersion||0)){nfeAdotarRascunhoServidorAura_(srv);if(i)i.value=ch;if(b){b.disabled=false;b.innerHTML='<i class="ti ti-search"></i> Ler NF-e';}nfeStatus_('ok','Conferência em andamento recuperada do servidor. Você pode continuar no PC de onde o tablet parou.');return;}
   }
@@ -12530,7 +12532,7 @@ async function nfeReconciliarCadastrosAura_(silencioso){
 function nfeHistStatusInfo_(s){
   s=String(s||'').toUpperCase();
   if(['REGISTRADA','PROCESSANDO','COMPLETA'].indexOf(s)>=0)return {c:'ok',t:s==='COMPLETA'?'Completa':(s==='PROCESSANDO'?'Processando':'Registrada')};
-  if(s==='AGUARDANDO_CADASTRO')return {c:'warn',t:'Aguardando cadastro'};
+  if(s==='AGUARDANDO_CADASTRO')return {c:'warn',t:'Aguardando cadastro'};if(s==='REGISTRADA_COM_DIVERGENCIA')return {c:'warn',t:'Registrada com divergência'};if(s==='AGUARDANDO_CADASTRO_COM_DIVERGENCIA')return {c:'warn',t:'Aguarda cadastro · divergência'};
   if(['PARCIAL','PENDENTE_ITENS','RASCUNHO'].indexOf(s)>=0)return {c:'warn',t:s==='PARCIAL'?'Parcial':(s==='RASCUNHO'?'Rascunho em andamento':'Pendente itens')};
   if(['ERRO','FALHA'].indexOf(s)>=0)return {c:'err',t:s||'Erro'};
   return {c:'',t:s||'—'};
@@ -12546,44 +12548,29 @@ function nfeHistoricoGeralApi_(action,extra,postBody,timeoutMs){
     return nfePost_(Object.assign({action:action},postBody||{}));
   });
 }
-function nfeHistoricoGeralCarregar_(forcar){
-  if(_nfeHistGeralCarregando_)return;
-  if(_nfeHistGeralCarregado_&&!forcar){nfeHistoricoGeralRender_();return;}
+var _nfeHistPag873_=0,_nfeHistUlt873_=0,_nfeHistTimer873_=null;
+function nfeHistResetPagina873_(){_nfeHistPag873_=0;nfeHistoricoGeralRender_();}
+function nfeHistMudarPagina873_(d){_nfeHistPag873_+=d;nfeHistoricoGeralRender_();}
+function nfeHistEquipeUi873_(n){var m=Object.create(null);(n.equipe||[]).concat(n.operador?[{autor:n.operador}]:[]).forEach(function(p){var a=nfeHistNorm_(p.autor);if(a&&!m[a])m[a]={autor:a,nome:p.nome&&p.nome!==a?p.nome:nfeHistNomeOperador_(a)};});return Object.keys(m).map(function(k){return m[k];});}
+function nfeHistReconciliar873_(btn){if(btn)btn.disabled=true;nfeReconciliarCadastrosAura_(false).then(function(){return nfeHistoricoGeralCarregar_(true);}).finally(function(){if(btn)btn.disabled=false;});}
+function nfeHistAgendar873_(){if(_nfeHistTimer873_)return;_nfeHistTimer873_=setInterval(function(){if(document.hidden||typeof currentTabName==='undefined'||currentTabName!=='nfe'||document.getElementById('nfeHistModalGlobal'))return;nfeHistoricoGeralCarregar_(false,true);},15000);}
+function nfeHistoricoGeralCarregar_(forcar,silencioso){
+  nfeHistAgendar873_();if(_nfeHistGeralCarregando_)return Promise.resolve();
+  if(_nfeHistGeralCarregado_&&!forcar&&Date.now()-_nfeHistUlt873_<12000){if(!silencioso)nfeHistoricoGeralRender_();return Promise.resolve();}
   var body=document.getElementById('nfeHistBody'),btn=document.getElementById('nfeHistAtualizarBtn');
-  if(body)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty"><i class="ti ti-loader-2 spin"></i> '+(forcar?'Reconciliando cadastros e atualizando NF-e...':'Carregando todas as NF-e...')+'</div></td></tr>';
-  if(btn){btn.disabled=true;btn.innerHTML='<i class="ti ti-loader-2 spin"></i> '+(forcar?'Reconciliando...':'Atualizando...');}
+  if(body&&!_nfeHistGeralCarregado_)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty"><i class="ti ti-loader-2 spin"></i> Carregando histórico...</div></td></tr>';
+  if(btn){btn.disabled=true;if(!silencioso)btn.innerHTML='<i class="ti ti-loader-2 spin"></i> Atualizando...';}
   _nfeHistGeralCarregando_=true;
-
-  var prep=forcar
-    ?nfeHistoricoGeralApi_('nfeReconciliarCadastrosAgora','',{forcar:true},180000).catch(function(e){console.warn('[AURA NF-e] Falha ao reconciliar cadastros:',e);return null;})
-    :Promise.resolve(null);
-
-  prep.then(function(rec){
-    if(rec&&rec.ok&&Number(rec.completas)>0){
-      mostrarToast(Number(rec.completas)+' NF-e(s) atualizada(s) após localizar os produtos no Banco de Dados.','ok');
-    }
-    return nfeHistoricoGeralApi_('nfeHistoricoTodos','&limite=1000',{limite:1000},90000);
-  }).then(function(r){
-    _nfeHistGeralCarregando_=false;
-    if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh"></i> Atualizar histórico';}
-    if(!r||!r.ok){
-      if(body)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Não foi possível carregar o histórico: '+nfeEsc_((r&&r.erro)||'verifique a implantação atual do Code.gs')+'</div></td></tr>';
-      return;
-    }
-    _nfeHistGeralDados_=Array.isArray(r.notas)?r.notas:[];
-    _nfeHistGeralFontes_=r.fontes||null;
-    _nfeHistGeralCarregado_=true;
-    nfeHistoricoGeralPopularFiltros_();
-    nfeHistoricoGeralRender_();
-  }).catch(function(e){
-    _nfeHistGeralCarregando_=false;
-    if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh"></i> Atualizar histórico';}
-    if(body)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Falha ao consultar o histórico. '+nfeEsc_(String(e&&e.message||''))+'</div></td></tr>';
-  });
+  return nfeHistoricoGeralApi_('nfeHistoricoAdmin873','&limite=1000&forcar='+(forcar?'1':'0'),{limite:1000,forcar:!!forcar},30000).then(function(r){
+    if(!r||!r.ok)throw new Error(r&&r.erro||'Verifique a implantação do backend v8.73.');
+    var novos=Array.isArray(r.notas)?r.notas:[],mudou=!_nfeHistGeralCarregado_||JSON.stringify(novos)!==JSON.stringify(_nfeHistGeralDados_);
+    _nfeHistGeralDados_=novos;_nfeHistGeralFontes_=r.fontes||null;_nfeHistGeralCarregado_=true;_nfeHistUlt873_=Date.now();
+    if(mudou||forcar){nfeHistoricoGeralPopularFiltros_();nfeHistoricoGeralRender_();}
+  }).catch(function(e){if(!_nfeHistGeralCarregado_&&body)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Falha ao consultar o histórico. '+nfeEsc_(String(e.message||e))+'</div></td></tr>';else if(!silencioso)mostrarToast('Histórico mantido: falha ao atualizar.','warn');}).finally(function(){_nfeHistGeralCarregando_=false;if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh"></i> Atualizar histórico';}});
 }
 
 function nfeHistoricoGeralPopularFiltros_(){
-  var ops={},sts={};_nfeHistGeralDados_.forEach(function(n){var e=nfeHistNorm_(n.operador);if(e)ops[e]=nfeHistNomeOperador_(e);var s=String(n.status||'').toUpperCase();if(s)sts[s]=nfeHistStatusInfo_(s).t;});
+  var ops={},sts={};_nfeHistGeralDados_.forEach(function(n){nfeHistEquipeUi873_(n).forEach(function(p){ops[p.autor]=p.nome;});var s=String(n.status||'').toUpperCase();if(s)sts[s]=nfeHistStatusInfo_(s).t;});
   var so=document.getElementById('nfeHistOperadorFiltro'),ss=document.getElementById('nfeHistStatusFiltro');
   if(so){var atual=so.value||'';so.innerHTML='<option value="">Todos os usuários</option>'+Object.keys(ops).sort(function(a,b){return String(ops[a]).localeCompare(String(ops[b]),'pt-BR');}).map(function(e){return '<option value="'+nfeEsc_(e)+'">'+nfeEsc_(ops[e])+'</option>';}).join('');so.value=atual;}
   if(ss){var at=ss.value||'';ss.innerHTML='<option value="">Todos os status</option>'+Object.keys(sts).sort().map(function(s){return '<option value="'+nfeEsc_(s)+'">'+nfeEsc_(sts[s])+'</option>';}).join('');ss.value=at;}
@@ -12592,27 +12579,28 @@ function nfeHistoricoGeralRender_(){
   var body=document.getElementById('nfeHistBody');if(!body)return;
   var q=nfeHistNorm_((document.getElementById('nfeHistBusca')||{}).value||''),op=nfeHistNorm_((document.getElementById('nfeHistOperadorFiltro')||{}).value||''),st=String((document.getElementById('nfeHistStatusFiltro')||{}).value||'').toUpperCase();
   var dados=_nfeHistGeralDados_.filter(function(n){
-    if(op&&nfeHistNorm_(n.operador)!==op)return false;if(st&&String(n.status||'').toUpperCase()!==st)return false;if(!q)return true;
-    var nomeOp=nfeHistNomeOperador_(n.operador),hay=[n.numero,n.serie,n.fornecedor,n.cnpj,n.chave,n.operador,nomeOp,n.status,n.fonte].join(' ').toLowerCase();return hay.indexOf(q)>=0;
+    if(op&&!nfeHistEquipeUi873_(n).some(function(p){return p.autor===op;}))return false;if(st&&String(n.status||'').toUpperCase()!==st)return false;if(!q)return true;
+    var nomeOp=nfeHistNomeOperador_(n.operador),hay=[n.numero,n.serie,n.fornecedor,n.cnpj,n.chave,n.operador,nomeOp,n.status,n.fonte,nfeHistEquipeUi873_(n).map(function(p){return p.nome+' '+p.autor;}).join(' ')].join(' ').toLowerCase();return hay.indexOf(q)>=0;
   });
-  var ops={};_nfeHistGeralDados_.forEach(function(n){var e=nfeHistNorm_(n.operador);if(e)ops[e]=1;});
+  var ops={};_nfeHistGeralDados_.forEach(function(n){nfeHistEquipeUi873_(n).forEach(function(p){ops[p.autor]=1;});});
   var itens=_nfeHistGeralDados_.reduce(function(s,n){return s+(Number(n.itens)||0);},0),lotes=_nfeHistGeralDados_.reduce(function(s,n){return s+(Number(n.lotes)||0);},0);
   var el=document.getElementById('nfeHistKpiNotas');if(el)el.textContent=_nfeHistGeralDados_.length;el=document.getElementById('nfeHistKpiUsuarios');if(el)el.textContent=Object.keys(ops).length;el=document.getElementById('nfeHistKpiItens');if(el)el.textContent=itens;el=document.getElementById('nfeHistKpiLotes');if(el)el.textContent=lotes;
-  var count=document.getElementById('nfeHistCount');if(count){var ft=_nfeHistGeralFontes_||{},diag=(ft.reconstruidas?(' · '+ft.reconstruidas+' nota(s) recuperada(s) do histórico legado'):'');count.textContent='Exibindo '+dados.length+' de '+_nfeHistGeralDados_.length+' NF-e carregadas'+(_nfeHistGeralDados_.length>=1000?' · limite atual de 1000 registros':'')+diag+'.';}
+  var count=document.getElementById('nfeHistCount');if(count){var ft=_nfeHistGeralFontes_||{},diag=(ft.reconstruidas?(' · '+ft.reconstruidas+' nota(s) recuperada(s) do histórico legado'):'');count.textContent=dados.length+' NF-e nos filtros · '+_nfeHistGeralDados_.length+' carregadas'+(_nfeHistGeralDados_.length>=1000?' · limite atual de 1000 registros':'')+diag+'.';}
+  var total=dados.length,paginas=Math.max(1,Math.ceil(total/50));_nfeHistPag873_=Math.min(paginas-1,Math.max(0,_nfeHistPag873_));var pag=document.getElementById('nfeHistPag873');if(pag)pag.innerHTML='<button class="btn btn-sm" '+(_nfeHistPag873_===0?'disabled':'')+' onclick="nfeHistMudarPagina873_(-1)">Anterior</button><span>Página '+(_nfeHistPag873_+1)+' de '+paginas+'</span><button class="btn btn-sm" '+(_nfeHistPag873_>=paginas-1?'disabled':'')+' onclick="nfeHistMudarPagina873_(1)">Próxima</button>';
   if(!dados.length){body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Nenhuma NF-e encontrada para os filtros selecionados.</div></td></tr>';return;}
-  body.innerHTML=dados.map(function(n){var si=nfeHistStatusInfo_(n.status),nome=nfeHistNomeOperador_(n.operador),email=String(n.operador||'');return '<tr>'
+  body.innerHTML=dados.slice(_nfeHistPag873_*50,_nfeHistPag873_*50+50).map(function(n){var si=nfeHistStatusInfo_(n.status),nome=nfeHistNomeOperador_(n.operador),email=String(n.operador||'');return '<tr>'
     +'<td><div class="nfe-hist-nf">NF '+nfeEsc_(n.numero||'—')+'</div><div class="nfe-hist-email">Série '+nfeEsc_(n.serie||'—')+'</div></td>'
     +'<td><div class="nfe-hist-forn">'+nfeEsc_(n.fornecedor||'Fornecedor não informado')+'</div><div class="nfe-hist-email">'+nfeEsc_(n.cnpj||'')+'</div></td>'
     +'<td>'+nfeEsc_(nfeHistDataExibir_(n.emissao))+'</td><td>'+nfeEsc_(nfeHistDataExibir_(n.processadaEm))+'</td>'
-    +'<td><div class="nfe-hist-op">'+nfeEsc_(nome)+'</div>'+(email&&nfeHistNorm_(nome)!==nfeHistNorm_(email)?'<div class="nfe-hist-email">'+nfeEsc_(email)+'</div>':'')+'</td>'
-    +'<td><span class="nfe-hist-status '+si.c+'">'+nfeEsc_(si.t)+'</span></td><td>'+Number(n.itens||0)+'</td><td>'+Number(n.lotes||0)+'</td><td>'+nfeEsc_(n.fonte||'—')+'</td>'
+    +'<td><div class="nfe-hist-op">'+nfeEsc_(nfeHistEquipeUi873_(n).map(function(p){return p.nome;}).join(' · ')||nome)+'</div>'+(n.colaborativa?'<div class="nfe-hist-email">'+(n.presentes&&n.presentes.length?'● '+n.presentes.length+' sessão(ões) na última consulta':'Conferência colaborativa')+'</div>':(email&&nfeHistNorm_(nome)!==nfeHistNorm_(email)?'<div class="nfe-hist-email">'+nfeEsc_(email)+'</div>':''))+'</td>'
+    +'<td><span class="nfe-hist-status '+si.c+'">'+nfeEsc_(si.t)+'</span></td><td>'+(n.totalConferencia!==undefined?Number(n.conferidos||0)+'/'+Number(n.totalConferencia):Number(n.itens||0))+'</td><td>'+Number(n.lotes||0)+'</td><td>'+nfeEsc_(n.fonte||'—')+'</td>'
     +'<td><div class="nfe-hist-key" title="'+nfeEsc_(n.chave||'')+'">'+nfeEsc_(n.chave||'—')+'</div></td>'
     +'<td><button class="btn btn-sm" onclick="nfeHistoricoGeralAbrir_(\''+nfeEsc_(n.chave||'')+'\')"><i class="ti ti-eye"></i> Abrir</button></td></tr>';}).join('');
 }
 function nfeHistoricoGeralAbrir_(chave){
   chave=nfeDigitos_(chave);if(chave.length!==44)return;var modal=document.createElement('div');modal.className='nfe-hist-modal-back';modal.id='nfeHistModalGlobal';modal.innerHTML='<div class="nfe-hist-modal"><div class="nfe-hist-modal-hd"><div><div class="nfe-hist-modal-title"><i class="ti ti-file-invoice"></i> Carregando NF-e...</div><div class="nfe-hist-modal-sub">Consultando produtos e validades gravados.</div></div><button class="btn" onclick="document.getElementById(\'nfeHistModalGlobal\').remove()"><i class="ti ti-x"></i> Fechar</button></div><div class="nfe-hist-modal-body"><div class="nfe-hist-empty"><i class="ti ti-loader-2 spin"></i> Aguarde...</div></div></div>';
   var old=document.getElementById('nfeHistModalGlobal');if(old)old.remove();document.body.appendChild(modal);modal.addEventListener('click',function(e){if(e.target===modal)modal.remove();});
-  nfeHistoricoGeralApi_('nfeHistoricoDetalheAura','&chave='+encodeURIComponent(chave),{chave:chave},90000).then(function(r){if(!document.getElementById('nfeHistModalGlobal'))return;if(!r||!r.ok){nfeHistoricoGeralDetalheErro_((r&&r.erro)||'Não foi possível abrir esta NF-e.');return;}nfeHistoricoGeralRenderDetalhe_(r);}).catch(function(){nfeHistoricoGeralDetalheErro_('Falha ao consultar os detalhes desta NF-e.');});
+  nfeHistoricoGeralApi_('nfeHistoricoDetalheAura','&chave='+encodeURIComponent(chave),{chave:chave},90000).then(function(r){if(document.getElementById('nfeHistModalGlobal')!==modal)return;if(!r||!r.ok){nfeHistoricoGeralDetalheErro_((r&&r.erro)||'Não foi possível abrir esta NF-e.');return;}nfeHistoricoGeralRenderDetalhe_(r);if(r.rascunhoAtivo&&r.nota&&r.nota.colaborativa)nfeHistMonitorUi873_(modal,chave,r.versao);}).catch(function(){if(document.getElementById('nfeHistModalGlobal')===modal)nfeHistoricoGeralDetalheErro_('Falha ao consultar os detalhes desta NF-e.');});
 }
 function nfeHistoricoGeralDetalheErro_(msg){var m=document.getElementById('nfeHistModalGlobal');if(!m)return;var b=m.querySelector('.nfe-hist-modal-body');if(b)b.innerHTML='<div class="nfe-hist-empty">'+nfeEsc_(msg)+'</div>';}
 function nfeHistPendenciasItem_(it){
@@ -12634,16 +12622,29 @@ function nfeHistGeralEditarHtml_(it,idx){
   var lotes=Array.isArray(it.lotes)?it.lotes:[],loteHtml=(lotes.length?lotes:[{validade:'',quantidade:''}]).map(function(l,i){return nfeHistGeralLoteEditorRow_(idx,i,l);}).join('');
   return '<button class="nfe-hist-edit-btn" onclick="nfeHistGeralAbrirEdicao_('+idx+')"><i class="ti ti-edit"></i> EDITAR INFORMAÇÕES DO ITEM</button><button class="nfe-hist-edit-btn" style="margin-left:6px;border-color:#1D9E75;color:#72e2bd" onclick="nfeHistGeralEnviarEntradaEscudo_('+idx+')"><i class="ti ti-package-export"></i> ENVIAR ENTRADA AO ESCUDO</button><button class="nfe-hist-edit-btn" style="margin-left:6px;border-color:#b77c24;color:#f2c46d" onclick="nfeHistGeralCorrigirVinculoEscudo_('+idx+')"><i class="ti ti-arrows-exchange"></i> CORRIGIR VÍNCULO NO ESCUDO</button><button class="nfe-hist-edit-btn" style="margin-left:6px;border-color:#19a87e;color:#72e2bd" onclick="nfeHistGeralConverterEntradaEscudo_('+idx+')"><i class="ti ti-scale"></i> CONVERTER PESO NO ESCUDO</button><div class="nfe-hist-editbox" id="nfeHistGeralEdit'+idx+'"><div style="font-size:10px;font-weight:900">Corrigir dados gravados desta NF-e</div><div class="nfe-hist-warning">O código precisa existir no Banco Telecon. Alterações de validade e quantidade atualizam o lançamento correspondente e ficam registradas na auditoria.</div><label>Código de barras / EAN</label><input id="nfeHistGeralEan'+idx+'" inputmode="numeric" value="'+nfeEsc_(it.eanCanonico||it.ean||'')+'"><label>Setor</label><select id="nfeHistGeralSetor'+idx+'">'+nfeHistSetoresOptions_(it.setor||'Outros')+'</select><div class="nfe-hist-edit-lotes-title">Validades e quantidades</div><div id="nfeHistGeralLotes'+idx+'">'+loteHtml+'</div><button type="button" class="nfe-hist-add-lote" onclick="nfeHistGeralAddLote_('+idx+')"><i class="ti ti-plus"></i> Adicionar validade</button><div class="nfe-hist-edit-actions"><button onclick="nfeHistGeralFecharEdicao_('+idx+')">Cancelar</button><button class="save" onclick="nfeHistGeralSalvarEdicao_('+idx+')"><i class="ti ti-device-floppy"></i> Salvar alterações</button></div></div>';
 }
+function nfeHistPresencaHtml873_(presentes){return (presentes||[]).map(function(p){return '<span style="display:inline-block;padding:4px 8px;margin:3px;border:1px solid #1D9E75;border-radius:12px">● '+nfeEsc_(p.nome||p.autor)+(p.item?' · item '+nfeEsc_(p.item):'')+'</span>';}).join('')||'<span>Sem conferentes conectados neste momento.</span>';}
+function nfeHistMonitorUi873_(modal,chave,versao){
+  var fechado=false;function ativo(){return !fechado&&document.getElementById('nfeHistModalGlobal')===modal;}
+  async function tick(){if(!ativo())return;if(document.hidden){setTimeout(tick,5000);return;}
+    try{var r=await _gasGetJsonp('nfeMonitorAdmin873','&chave='+encodeURIComponent(chave)+'&versao='+encodeURIComponent(versao),20000);if(!ativo())return;if(!r||!r.ok)throw new Error(r&&r.erro||'Falha na consulta');
+      if(r.encerrada){var final=await nfeHistoricoGeralApi_('nfeHistoricoDetalheAura','&chave='+encodeURIComponent(chave),{chave:chave},30000);if(!ativo())return;if(!final||!final.ok)throw new Error('Histórico definitivo indisponível');nfeHistoricoGeralRenderDetalhe_(final);if(!(final.rascunhoAtivo&&final.nota&&final.nota.colaborativa)){fechado=true;nfeHistoricoGeralCarregar_(true);return;}versao=final.versao;}
+      else if(r.inalterado){var p=modal.querySelector('[data-nfe-presenca873]');if(p)p.innerHTML=nfeHistPresencaHtml873_(r.presentes);}
+      else{var body=modal.querySelector('.nfe-hist-modal-body'),scroll=body?body.scrollTop:0;nfeHistoricoGeralRenderDetalhe_(r);if(body)body.scrollTop=scroll;versao=r.versao;}
+      var info=modal.querySelector('[data-nfe-monitor873]');if(info)info.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');
+    }catch(e){var info=modal.querySelector('[data-nfe-monitor873]');if(info)info.textContent='Conexão instável · mantendo a última atualização';}
+    if(ativo())setTimeout(tick,5000);
+  }setTimeout(tick,5000);
+}
 function nfeHistoricoGeralRenderDetalhe_(r){
   var modal=document.getElementById('nfeHistModalGlobal');if(!modal)return;
   _nfeHistGeralDetalheAtual_=r;
-  var n=r.nota||{},itens=Array.isArray(r.itens)?r.itens:[],si=nfeHistStatusInfo_(n.status),nomeOp=nfeHistNomeOperador_(n.operador),podeEditarNota=nfeHistPodeEditarNota_(n);
-  var statusNota=String(n.status||'').toUpperCase(),podeRetomar=['PENDENTE_ITENS','PARCIAL','RASCUNHO'].indexOf(statusNota)>=0,chaveJs='&quot;'+nfeDigitos_(n.chave||'')+'&quot;';
+  var n=r.nota||{},itens=Array.isArray(r.itens)?r.itens:[],si=nfeHistStatusInfo_(n.status),nomeOp=nfeHistNomeOperador_(n.operador),aoVivo=!!(r.rascunhoAtivo&&n.colaborativa),podeEditarNota=!aoVivo&&nfeHistPodeEditarNota_(n);
+  var statusNota=String(n.status||'').toUpperCase(),podeRetomar=!aoVivo&&['PENDENTE_ITENS','PARCIAL','RASCUNHO'].indexOf(statusNota)>=0,chaveJs='&quot;'+nfeDigitos_(n.chave||'')+'&quot;';
   var title=modal.querySelector('.nfe-hist-modal-title'),sub=modal.querySelector('.nfe-hist-modal-sub');
   if(title)title.innerHTML='<i class="ti ti-file-invoice"></i> NF '+nfeEsc_(n.numero||'—')+' · '+nfeEsc_(n.fornecedor||'Fornecedor');
   if(sub)sub.innerHTML='Chave '+nfeEsc_(n.chave||'')+' · <span class="nfe-hist-status '+si.c+'">'+nfeEsc_(si.t)+'</span>';
   var body=modal.querySelector('.nfe-hist-modal-body');if(!body)return;
-  var pendenciasPorItem=itens.map(nfeHistPendenciasItem_),totalPendencias=pendenciasPorItem.filter(function(p){return p.length>0;}).length;
+  var pendenciasPorItem=itens.map(function(it){return aoVivo?[]:nfeHistPendenciasItem_(it);}),totalPendencias=pendenciasPorItem.filter(function(p){return p.length>0;}).length;
   var rows=itens.map(function(it,idx){
     var nome=it.nomeBanco||it.nomeNFe||'Item da NF-e',lotes=Array.isArray(it.lotes)?it.lotes:[];
     var lotHtml=lotes.length?lotes.map(function(l){return '<div class="nfe-hist-lote"><div><strong>Validade</strong> '+nfeEsc_(nfeHistDataExibir_(l.validade))+'</div><div><strong>Qtd.</strong> '+nfeFmtQtd_(l.quantidade)+'</div><div></div></div>';}).join(''):'<div class="nfe-hist-no-lote">Sem lotes/validades localizados no histórico consolidado.</div>';
@@ -12651,19 +12652,20 @@ function nfeHistoricoGeralRenderDetalhe_(r){
     var faltas=pendenciasPorItem[idx],faltasHtml=faltas.length?'<div class="nfe-hist-pending-item"><b>Falta para concluir este item:</b><ul>'+faltas.map(function(x){return '<li>'+nfeEsc_(x)+'</li>';}).join('')+'</ul></div>':'';
     var editor='';
     if(podeEditarNota)editor=nfeHistGeralEditarHtml_(it,idx);
-    var sit=it.gravado?(it.cadastrado?'Gravado':'Gravado · aguarda cadastro'):'Pendente · não gravado';
-    return '<div class="nfe-hist-item"><div class="nfe-hist-item-hd"><div><div class="nfe-hist-item-name">'+nfeEsc_(nome)+'</div><div class="nfe-hist-item-nf">'+(it.nomeBanco&&it.nomeNFe&&it.nomeBanco!==it.nomeNFe?'NF-e: '+nfeEsc_(it.nomeNFe):'Item '+nfeEsc_(it.nItem||it.itemId||'—'))+'</div>'+conv+'</div><div class="nfe-hist-item-cell"><span>EAN / Código</span><b>'+nfeEsc_(it.eanCanonico||it.ean||'—')+'</b></div><div class="nfe-hist-item-cell"><span>Setor</span><b>'+nfeEsc_(it.setor||'Outros')+'</b></div><div class="nfe-hist-item-cell"><span>Situação</span><b style="color:'+(it.gravado?'#1D9E75':'#E24B4A')+'">'+nfeEsc_(sit)+'</b></div></div><div class="nfe-hist-lotes">'+lotHtml+'</div>'+faltasHtml+editor+'</div>';
+    var sit=aoVivo?(String(it.recebimentoStatus||'').toUpperCase()==='NAO_RECEBIDO'?'Não recebido':it.conferido?'Conferido · ainda não gravado':'Em conferência'):(it.gravado?(it.cadastrado?'Gravado':'Gravado · aguarda cadastro'):'Pendente · não gravado');var autoria=it.autor?'<div class="nfe-hist-item-nf" style="color:#1D9E75;font-weight:800;margin-top:5px">Última edição: '+nfeEsc_(it.autorNome||nfeHistNomeOperador_(it.autor))+' · '+nfeEsc_(nfeHistDataExibir_(it.autorEm))+'</div>':'';var receb=aoVivo?'<div class="nfe-hist-item-nf">'+nfeEsc_(it.recebimentoStatus||'')+(it.qtdRecebida!==undefined?' · Recebido: '+nfeFmtQtd_(it.qtdRecebida):'')+(it.controlar===false?' · Sem controle de validade':'')+'</div>':'';
+    return '<div class="nfe-hist-item"><div class="nfe-hist-item-hd"><div><div class="nfe-hist-item-name">'+nfeEsc_(nome)+'</div><div class="nfe-hist-item-nf">'+(it.nomeBanco&&it.nomeNFe&&it.nomeBanco!==it.nomeNFe?'NF-e: '+nfeEsc_(it.nomeNFe):'Item '+nfeEsc_(it.nItem||it.itemId||'—'))+'</div>'+conv+autoria+receb+'</div><div class="nfe-hist-item-cell"><span>EAN / Código</span><b>'+nfeEsc_(it.eanCanonico||it.ean||'—')+'</b></div><div class="nfe-hist-item-cell"><span>Setor</span><b>'+nfeEsc_(it.setor||'Outros')+'</b></div><div class="nfe-hist-item-cell"><span>Situação</span><b style="color:'+(it.gravado?'#1D9E75':'#E24B4A')+'">'+nfeEsc_(sit)+'</b></div></div><div class="nfe-hist-lotes">'+lotHtml+'</div>'+faltasHtml+editor+'</div>';
   }).join('');
   var summary='';
   if(podeRetomar){
     summary='<div class="nfe-hist-pending-summary"><b>Esta NF-e ainda não está completa.</b> '+(totalPendencias?totalPendencias+' item(ns) têm pendências descritas nos cartões abaixo.':'O histórico não identificou o campo faltante; retome a conferência para revisar e gravar os itens.')+' Use <b>Editar este item e concluir a NF-e</b> no cartão correspondente. Ao terminar, confirme e grave a conferência.</div>';
   }
-  body.innerHTML=(podeRetomar?'<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn btn-green" onclick="nfeHistoricoRetomarPendente_('+chaveJs+')"><i class="ti ti-player-play"></i> Editar pendências e concluir NF-e</button></div>':'')+summary+'<div class="nfe-hist-meta-grid">'
+  var painel=n.colaborativa?'<div class="nfe-hist-readonly"><b>'+(aoVivo?'CONFERÊNCIA COMPARTILHADA · AO VIVO':'CONFERÊNCIA COLABORATIVA')+'</b><div>Equipe: '+nfeEsc_(nfeHistEquipeUi873_(n).map(function(p){return p.nome;}).join(' · ')||'Não identificada')+'</div>'+(aoVivo?'<div>'+Number(n.conferidos||0)+' de '+Number(n.totalConferencia||itens.length)+' itens tratados · inclui não recebidos · somente acompanhamento administrativo</div><div data-nfe-presenca873>'+nfeHistPresencaHtml873_(r.presentes)+'</div><div data-nfe-monitor873>Consultando alterações automaticamente…</div>':'')+'</div>':'';
+  body.innerHTML=painel+(podeRetomar?'<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn btn-green" onclick="nfeHistoricoRetomarPendente_('+chaveJs+')"><i class="ti ti-player-play"></i> Editar pendências e concluir NF-e</button></div>':'')+summary+'<div class="nfe-hist-meta-grid">'
     +'<div class="nfe-hist-meta"><span>Fornecedor</span><b>'+nfeEsc_(n.fornecedor||'—')+'</b></div><div class="nfe-hist-meta"><span>CNPJ</span><b>'+nfeEsc_(n.cnpj||'—')+'</b></div>'
     +'<div class="nfe-hist-meta"><span>Emissão</span><b>'+nfeEsc_(nfeHistDataExibir_(n.emissao))+'</b></div><div class="nfe-hist-meta"><span>Conferida em</span><b>'+nfeEsc_(nfeHistDataExibir_(n.processadaEm))+'</b></div>'
-    +'<div class="nfe-hist-meta"><span>Recebido por</span><b>'+nfeEsc_(nomeOp)+'</b></div><div class="nfe-hist-meta"><span>E-mail registrado</span><b>'+nfeEsc_(n.operador||'—')+'</b></div>'
+    +'<div class="nfe-hist-meta"><span>'+(aoVivo?'Iniciado por':'Responsável registrado')+'</span><b>'+nfeEsc_(nomeOp)+'</b></div><div class="nfe-hist-meta"><span>E-mail registrado</span><b>'+nfeEsc_(n.operador||'—')+'</b></div>'
     +'<div class="nfe-hist-meta"><span>Itens</span><b>'+Number(n.itens||itens.length||0)+'</b></div><div class="nfe-hist-meta"><span>Lotes</span><b>'+Number(n.lotes||0)+'</b></div></div>'
-    +'<div class="nfe-hist-readonly"><b>Histórico administrativo da AURA.</b> '+(podeEditarNota?'Acesso mestre AURA: você pode corrigir os itens desta NF-e. Cada alteração fica registrada na auditoria.':'O acesso mestre AURA permite corrigir vínculos mesmo quando o conferente original não foi registrado. Cada alteração fica auditada.')+'</div>'
+    +'<div class="nfe-hist-readonly"><b>Histórico administrativo da AURA.</b> '+(aoVivo?'Visualização ao vivo, sem alterar os dados em edição nos Coletas.':podeEditarNota?'Acesso mestre AURA: você pode corrigir os itens desta NF-e. Cada alteração fica registrada na auditoria.':'O acesso mestre AURA permite corrigir vínculos mesmo quando o conferente original não foi registrado. Cada alteração fica auditada.')+'</div>'
     +'<div class="nfe-hist-items">'+(rows||'<div class="nfe-hist-empty">Nenhum item encontrado para esta NF-e.</div>')+'</div>';
 }
 
@@ -18502,6 +18504,7 @@ function _auraOnScanSuccess(code) {
       Promise.all([auraGarantirBaseCompleta_(),auraGarantirSetores_()]).then(function(r){if(r[0]&&currentTabName==='estoque')renderEstoqueFast_(false);else if(!r[0])mostrarToast('Não foi possível atualizar o catálogo agora. Tente Sincronizar.','err');});
       auraCarregarDadosCloudDaAba_('estoque',['buscarPromoAtivas','buscarEncerradas','buscarResolvidos']).then(function(){if(currentTabName==='estoque')renderEstoqueFast_(true);});
     }else if(name==='nfe'){
+      nfeHistoricoGeralCarregar_(false);
       auraGarantirBancoESetores_().then(function(ok){if(currentTabName!=='nfe')return;if(!ok)mostrarToast('Banco de produtos indisponível; confira a conexão e tente novamente.','err');nfeInit_();});
     }else if(name==='cobertura'){
       auraGarantirBancoESetores_().then(function(){if(currentTabName==='cobertura')cfCarregar(false);});
