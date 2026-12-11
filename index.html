@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- AURA System v7.61 — histórico NF-e compatível com implantação anterior; backend v8.73.1 -->
 <!-- AURA System v7.60 — Conferência NF-e colaborativa e histórico otimizado (backend v8.73), sobre v7.59 -->
 <!-- AURA System v7.59 — faixas 10/20/30, histórico opcional, métricas de exposição; base v7.58 -->
 <!-- AURA build v7.34 — Chart.js carregado sem bloquear a leitura inicial -->
@@ -12548,6 +12549,21 @@ function nfeHistoricoGeralApi_(action,extra,postBody,timeoutMs){
     return nfePost_(Object.assign({action:action},postBody||{}));
   });
 }
+// Rota de leitura presente também nas implantações anteriores à v8.73.
+// O parâmetro admin ativa o cache apenas nas versões que o reconhecem.
+var _nfeHistBackend874_='';
+async function nfeHistConsultaCompat874_(forcar){
+  var extra='&limite=1000&admin=1&forcar='+(forcar?'1':'0');
+  var r=await _gasGetJsonp('nfeHistoricoTodos',extra,60000);
+  if(!(r&&r.ok&&Array.isArray(r.notas))){
+    // Erro explícito do servidor deve ser preservado; fallback apenas para transporte.
+    if(r&&r.erro&&r.erro!=='jsonp')throw new Error(r.erro);
+    r=await nfePost_({action:'nfeHistoricoTodos',limite:1000,admin:true,forcar:!!forcar});
+  }
+  if(!r||!r.ok||!Array.isArray(r.notas))throw new Error((r&&r.erro)||'Resposta incompatível. Confira a URL e a implantação do Code.gs.');
+  _nfeHistBackend874_=r.backendHistorico||'compatível (sem identificação da versão)';
+  return r;
+}
 var _nfeHistPag873_=0,_nfeHistUlt873_=0,_nfeHistTimer873_=null;
 function nfeHistResetPagina873_(){_nfeHistPag873_=0;nfeHistoricoGeralRender_();}
 function nfeHistMudarPagina873_(d){_nfeHistPag873_+=d;nfeHistoricoGeralRender_();}
@@ -12561,12 +12577,12 @@ function nfeHistoricoGeralCarregar_(forcar,silencioso){
   if(body&&!_nfeHistGeralCarregado_)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty"><i class="ti ti-loader-2 spin"></i> Carregando histórico...</div></td></tr>';
   if(btn){btn.disabled=true;if(!silencioso)btn.innerHTML='<i class="ti ti-loader-2 spin"></i> Atualizando...';}
   _nfeHistGeralCarregando_=true;
-  return nfeHistoricoGeralApi_('nfeHistoricoAdmin873','&limite=1000&forcar='+(forcar?'1':'0'),{limite:1000,forcar:!!forcar},30000).then(function(r){
+  return nfeHistConsultaCompat874_(forcar).then(function(r){
     if(!r||!r.ok)throw new Error(r&&r.erro||'Verifique a implantação do backend v8.73.');
     var novos=Array.isArray(r.notas)?r.notas:[],mudou=!_nfeHistGeralCarregado_||JSON.stringify(novos)!==JSON.stringify(_nfeHistGeralDados_);
     _nfeHistGeralDados_=novos;_nfeHistGeralFontes_=r.fontes||null;_nfeHistGeralCarregado_=true;_nfeHistUlt873_=Date.now();
     if(mudou||forcar){nfeHistoricoGeralPopularFiltros_();nfeHistoricoGeralRender_();}
-  }).catch(function(e){if(!_nfeHistGeralCarregado_&&body)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Falha ao consultar o histórico. '+nfeEsc_(String(e.message||e))+'</div></td></tr>';else if(!silencioso)mostrarToast('Histórico mantido: falha ao atualizar.','warn');}).finally(function(){_nfeHistGeralCarregando_=false;if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh"></i> Atualizar histórico';}});
+  }).catch(function(e){var count=document.getElementById('nfeHistCount');if(count)count.textContent=_nfeHistGeralCarregado_?'Última lista mantida · falha ao atualizar.':'Histórico não consultado · confira a conexão e a implantação.';if(!_nfeHistGeralCarregado_&&body)body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Falha ao consultar o histórico. '+nfeEsc_(String(e.message||e))+'</div></td></tr>';else if(!silencioso)mostrarToast('Histórico mantido: falha ao atualizar.','warn');}).finally(function(){_nfeHistGeralCarregando_=false;if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-refresh"></i> Atualizar histórico';}});
 }
 
 function nfeHistoricoGeralPopularFiltros_(){
@@ -12585,7 +12601,7 @@ function nfeHistoricoGeralRender_(){
   var ops={};_nfeHistGeralDados_.forEach(function(n){nfeHistEquipeUi873_(n).forEach(function(p){ops[p.autor]=1;});});
   var itens=_nfeHistGeralDados_.reduce(function(s,n){return s+(Number(n.itens)||0);},0),lotes=_nfeHistGeralDados_.reduce(function(s,n){return s+(Number(n.lotes)||0);},0);
   var el=document.getElementById('nfeHistKpiNotas');if(el)el.textContent=_nfeHistGeralDados_.length;el=document.getElementById('nfeHistKpiUsuarios');if(el)el.textContent=Object.keys(ops).length;el=document.getElementById('nfeHistKpiItens');if(el)el.textContent=itens;el=document.getElementById('nfeHistKpiLotes');if(el)el.textContent=lotes;
-  var count=document.getElementById('nfeHistCount');if(count){var ft=_nfeHistGeralFontes_||{},diag=(ft.reconstruidas?(' · '+ft.reconstruidas+' nota(s) recuperada(s) do histórico legado'):'');count.textContent=dados.length+' NF-e nos filtros · '+_nfeHistGeralDados_.length+' carregadas'+(_nfeHistGeralDados_.length>=1000?' · limite atual de 1000 registros':'')+diag+'.';}
+  var count=document.getElementById('nfeHistCount');if(count){var ft=_nfeHistGeralFontes_||{},diag=(ft.reconstruidas?(' · '+ft.reconstruidas+' nota(s) recuperada(s) do histórico legado'):'');count.textContent=dados.length+' NF-e nos filtros · '+_nfeHistGeralDados_.length+' carregadas'+(_nfeHistGeralDados_.length>=1000?' · limite atual de 1000 registros':'')+diag+'. · Backend NF-e: '+(_nfeHistBackend874_||'não identificado');}
   var total=dados.length,paginas=Math.max(1,Math.ceil(total/50));_nfeHistPag873_=Math.min(paginas-1,Math.max(0,_nfeHistPag873_));var pag=document.getElementById('nfeHistPag873');if(pag)pag.innerHTML='<button class="btn btn-sm" '+(_nfeHistPag873_===0?'disabled':'')+' onclick="nfeHistMudarPagina873_(-1)">Anterior</button><span>Página '+(_nfeHistPag873_+1)+' de '+paginas+'</span><button class="btn btn-sm" '+(_nfeHistPag873_>=paginas-1?'disabled':'')+' onclick="nfeHistMudarPagina873_(1)">Próxima</button>';
   if(!dados.length){body.innerHTML='<tr><td colspan="11"><div class="nfe-hist-empty">Nenhuma NF-e encontrada para os filtros selecionados.</div></td></tr>';return;}
   body.innerHTML=dados.slice(_nfeHistPag873_*50,_nfeHistPag873_*50+50).map(function(n){var si=nfeHistStatusInfo_(n.status),nome=nfeHistNomeOperador_(n.operador),email=String(n.operador||'');return '<tr>'
@@ -18738,6 +18754,6 @@ console.info('[AURA] preço por validade v7.10 — bipe/Estoque mostra venda nor
 })();
 </script>
 <script>console.log("[AURA] v7.58 — Coletas Recentes: descrições e colaboradores preservados no refresh; fallback de catálogo");</script>
-<script>console.info('[AURA] v7.59 — faixas 10/20/30 dias, histórico opcional e métricas de exposição sem baixa fictícia');</script>
+<script>console.info('[AURA] v7.59 — faixas 10/20/30 dias, histórico opcional e métricas de exposição sem baixa fictícia');console.info('[AURA] System v7.61 — histórico NF-e rota compatível');</script>
 </body>
 </html>
