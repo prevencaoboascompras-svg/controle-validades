@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- AURA System v7.62 — fila gerencial de prioridades por vencimento, entrada, evidência e saldo -->
 <!-- AURA System v7.61 — histórico NF-e compatível com implantação anterior; backend v8.73.1 -->
 <!-- AURA System v7.60 — Conferência NF-e colaborativa e histórico otimizado (backend v8.73), sobre v7.59 -->
 <!-- AURA System v7.59 — faixas 10/20/30, histórico opcional, métricas de exposição; base v7.58 -->
@@ -3189,6 +3190,16 @@ function toggleTheme() {
     <div class="dash-mini-row" id="dashMini">
       <!-- renderDashboard() populates this -->
     </div>
+
+    <!-- v7.62: fila de risco operacional sem baixa presumida -->
+    <section id="auraPrioPainel" style="margin:18px 0 24px">
+      <div class="dash-divider-label">Prioridades de ação · até 30 dias</div>
+      <div class="dash-section-hd"><div><div class="dash-section-title">O que resolver primeiro</div><div class="dash-section-sub">Vencimento + entrada / coleta recente + saldo registrado e custo. Não é previsão de venda nem estoque físico confirmado.</div></div><button class="dash-view-all" onclick="auraPrioAtualizar_()"><i class="ti ti-refresh"></i> Atualizar</button></div>
+      <div class="filters"><select id="auraPrioSetor" onchange="auraPrioFiltro_()"><option value="">Todos os setores</option></select><select id="auraPrioTipo" onchange="auraPrioFiltro_()"><option value="">Todas as prioridades</option><option value="total">Prioridade total</option><option value="alta">Prioridade alta</option><option value="conferir">Conferir saldo</option></select></div>
+      <div id="auraPrioInfo" style="font-size:12px;color:var(--tx2);margin-bottom:10px">Aguardando sincronização.</div>
+      <div id="auraPrioLista" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px"></div>
+      <button id="auraPrioMais" class="btn btn-sm" hidden style="margin-top:10px" onclick="auraPrioMais_()">Mostrar mais</button>
+    </section>
 
     <!-- ══════════════════════════════════════════════
          CARD: ÚLTIMAS COLETAS (Respostas do formulário)
@@ -6397,7 +6408,81 @@ function auraResumoOperacional_(lista,resolvidos,zeroIdx){
   });return o;
 }
 function auraAbrirFiltroDashboard_(f){filtrarMetrica(f);}
+// v7.62 — fila gerencial de risco: não altera saldos ou tarefas.
+var _auraPrioDatas_=Object.create(null),_auraPrioConsultado_=0,_auraPrioTentativa_=0,_auraPrioBusy_=false,_auraPrioErro_=false,_auraPrioLimite_=12;
+function auraPrioIso_(v){
+  var s=String(v||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';
+  var t=Date.parse(s+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s?s:'';
+}
+function auraPrioDiaLocal_(d){return d instanceof Date&&!isNaN(d.getTime())?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';}
+function auraPrioIdade_(s,hoje){s=auraPrioIso_(s);if(!s||s>hoje)return null;return Math.round((Date.parse(hoje+'T00:00:00Z')-Date.parse(s+'T00:00:00Z'))/86400000);}
+function auraPrioChave_(cod,val){var c=String(cod||'').trim(),v=auraPrioIso_(val);if(!/^\d+$/.test(c)||!v)return '';if(c.length===13&&c[0]==='0')c=c.slice(1);return c+'|'+v;}
+function auraPrioIndice_(dados,datas,hoje){
+  var out=Object.create(null);
+  (dados||[]).forEach(function(d){
+    var k=auraPrioChave_(d.ean,d.valStr);if(!k||!(Number(d.qtde)>0))return;
+    var ts=auraPrioDiaLocal_(d.ts),real=d.viaNFe?auraPrioIso_(datas[String(d.nfeChave||'')]):'';
+    if(auraPrioIdade_(real,hoje)===null||real>d.valStr)real='';
+    if(auraPrioIdade_(ts,hoje)===null||ts>d.valStr)ts='';
+    var a=out[k]||(out[k]={entrada:'',registro:'',coleta:''});
+    if(d.viaNFe){if(real>a.entrada)a.entrada=real;if(ts>a.registro)a.registro=ts;}
+    else if(ts>a.coleta)a.coleta=ts;
+  });return out;
+}
+function auraPrioPontuar_(dias,q,custo,evid,hoje){
+  var e=evid||{},entrada=auraPrioIdade_(e.entrada,hoje),coleta=auraPrioIdade_(e.coleta,hoje),registro=auraPrioIdade_(e.registro,hoje);
+  function rec(n){return n===null?0:n<=7?35:n<=15?28:n<=30?18:n<=60?10:n<=90?5:0;}
+  var venc=dias===0?45:dias<=3?42:dias<=10?35:dias<=20?25:15;
+  var rp=Math.max(rec(entrada),rec(coleta),entrada===null?Math.min(18,rec(registro)):0);
+  if(entrada===null&&coleta===null&&registro===null)rp=10;
+  var impacto= q>=100?20:q>=50?17:q>=20?13:q>=10?9:q>=5?5:2;
+  var valor=Number.isFinite(custo)&&custo>0?q*custo:null;
+  if(valor!==null)impacto=Math.max(impacto,valor>=1000?20:valor>=500?17:valor>=200?13:valor>=100?9:valor>=50?5:2);
+  var score=venc+rp+impacto, nivel=score>=75?'total':score>=60?'alta':'conferir';
+  return {score:score,nivel:nivel,entrada:entrada,coleta:coleta,registro:registro,valor:valor,impacto:impacto};
+}
+function auraPrioCarregarDatas_(forcar){
+  if(typeof _gasGetJsonp!=='function'||_auraPrioBusy_||(!forcar&&Date.now()-_auraPrioTentativa_<120000))return;
+  if(typeof currentTabName!=='undefined'&&currentTabName!=='dashboard')return;
+  _auraPrioTentativa_=Date.now();_auraPrioBusy_=true;
+  _gasGetJsonp('nfeDatasRecebimentoPrioridades','',25000).then(function(r){
+    if(!r||r.ok!==true||!r.datas||typeof r.datas!=='object')throw new Error('Consulta indisponível');
+    _auraPrioDatas_=r.datas;_auraPrioConsultado_=Date.now();_auraPrioErro_=false;
+  }).catch(function(){_auraPrioErro_=true;}).finally(function(){_auraPrioBusy_=false;auraPrioRender_();});
+}
+function auraPrioAtualizar_(){auraPrioCarregarDatas_(true);renderUltimasColetas(true);auraPrioRender_();}
+function auraPrioMais_(){_auraPrioLimite_+=24;auraPrioRender_();}
+function auraPrioFiltro_(){_auraPrioLimite_=12;auraPrioRender_();}
+function auraPrioRender_(){
+  var box=document.getElementById('auraPrioLista');if(!box)return;
+  var info=document.getElementById('auraPrioInfo'),sel=document.getElementById('auraPrioSetor'),tipo=document.getElementById('auraPrioTipo');
+  var hoje=auraPrioDiaLocal_(new Date()), idx=auraPrioIndice_(typeof _ucDados!=='undefined'?_ucDados:[],_auraPrioDatas_,hoje),rs=getResolvidos(),zi=_auraZeroConfirmadoIndex_();
+  var lista=(products||[]).filter(function(p){var d=daysDiff(p.validade);return d!==null&&d>=0&&d<=30&&auraLoteAtivoVisual_(p,rs,zi);}).map(function(p){
+    var d=daysDiff(p.validade),e=idx[auraPrioChave_(p.cod,p.validade)]||{},q=auraSaldoRegistrado_(p),r=auraPrioPontuar_(d,q,parsePreco(p.custo),e,hoje);
+    return {p:p,d:d,q:q,e:e,r:r};
+  });
+  var setores=Array.from(new Set(lista.map(function(a){return a.p.setor||'Outros';}))).sort();
+  var s=sel.value;sel.innerHTML='<option value="">Todos os setores</option>'+setores.map(function(x){return '<option value="'+escHtml(x)+'">'+escHtml(x)+'</option>';}).join('');sel.value=setores.includes(s)?s:'';
+  var vis=lista.filter(function(a){return (!sel.value||(a.p.setor||'Outros')===sel.value)&&(!tipo.value||a.r.nivel===tipo.value);});
+  vis.sort(function(a,b){return b.r.score-a.r.score||a.d-b.d||b.r.impacto-a.r.impacto||String(a.p.cod).localeCompare(String(b.p.cod));});
+  function dataTxt(v,n){return v?fmt(v)+' · há '+n+'d':'não localizada';}
+  var cor={total:'#ef4444',alta:'#f59e0b',conferir:'#94a3b8'},rot={total:'PRIORIDADE TOTAL',alta:'PRIORIDADE ALTA',conferir:'CONFERIR SALDO'};
+  var counts={total:0,alta:0,conferir:0};lista.forEach(function(a){counts[a.r.nivel]++;});
+  info.textContent=counts.total+' prioridade total · '+counts.alta+' alta · '+counts.conferir+' conferir saldo. '+(_auraPrioBusy_?'Consultando datas de recebimento…':_auraPrioErro_?'Datas NF-e indisponíveis; usando registros de coleta (estimativa).':_auraPrioConsultado_?'Datas NF-e consultadas às '+new Date(_auraPrioConsultado_).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Aguardando consulta de datas.');
+  box.innerHTML=vis.slice(0,_auraPrioLimite_).map(function(a,i){var p=a.p,r=a.r,e=a.e;return '<article style="border:1px solid var(--bd);border-left:4px solid '+cor[r.nivel]+';background:var(--bg);border-radius:10px;padding:11px;min-width:0;display:flex;flex-direction:column;gap:7px">'+
+    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;font-weight:800;color:'+cor[r.nivel]+'"><span>#'+(i+1)+' · '+rot[r.nivel]+'</span><span>'+r.score+'/100</span></div>'+
+    '<div style="font-weight:700;overflow-wrap:anywhere">'+escHtml(cleanNome(p.nome||p.cod||'Produto'))+'</div><div style="font-size:11px;color:var(--tx2);overflow-wrap:anywhere">'+escHtml(p.cod||'')+' · '+escHtml(p.setor||'Outros')+'</div>'+
+    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="color:'+_loteDotColor(a.d)+'">'+(a.d===0?'Vence hoje':'Vence em '+a.d+'d')+' · '+escHtml(fmt(p.validade))+'</b><b>'+a.q.toLocaleString('pt-BR')+' saldo registrado</b></div>'+
+    '<div style="font-size:12px;line-height:1.55;color:var(--tx2)">Entrada NF-e: <b style="color:var(--tx)">'+escHtml(dataTxt(e.entrada,r.entrada))+'</b>'+(r.entrada===null&&r.registro!==null?'<br>Registro NF-e (não é data de entrada): '+escHtml(dataTxt(e.registro,r.registro)):'')+(r.coleta!==null?'<br>Coleta no lote: '+escHtml(dataTxt(e.coleta,r.coleta)):'')+'<br>Exposição registrada: '+(r.valor===null?'sem custo':escHtml(fmtBRL(r.valor)))+'</div>'+
+    '<div style="font-size:11px;color:var(--tx2)">'+(r.nivel==='total'?'Ação imediata: confirmar saldo e avaliar exposição, oferta ou negociação.':r.nivel==='alta'?'Conferir saldo e definir ação antes do vencimento.':'Conferir fisicamente antes de mobilizar ação; não presumir venda.')+'</div>'+
+    '<button type="button" class="btn btn-sm" data-aura-prio-cod="'+escHtml(p.cod||'')+'" style="align-self:flex-start">Abrir produto</button></article>';}).join('')||'<div class="empty" style="grid-column:1/-1">Nenhum lote ativo até 30 dias neste filtro.</div>';
+  box.querySelectorAll('[data-aura-prio-cod]').forEach(function(b){b.addEventListener('click',function(){abrirProdutoModal(b.getAttribute('data-aura-prio-cod'));});});
+  var mais=document.getElementById('auraPrioMais');mais.hidden=vis.length<=_auraPrioLimite_;mais.textContent='Mostrar mais ('+Math.min(_auraPrioLimite_,vis.length)+' de '+vis.length+')';
+}
+
 function renderDashboard(){
+  auraPrioRender_();
+  auraPrioCarregarDatas_(false);
   try{renderLembreteAniversariosGestor_();}catch(e){}
   if(!products||!products.length){
     document.getElementById('dashTiles').innerHTML='';
@@ -6913,6 +6998,8 @@ async function renderUltimasColetas(forceRefresh) {
 }
 
 function _ucFiltrar() {
+  auraPrioRender_();
+  auraPrioCarregarDatas_(false);
   _ucAplicarNomesResolvidos_(_ucDados);
   var urgFilt = (document.getElementById('ucFiltroUrgencia')||{}).value || '';
   var setorFilt = (document.getElementById('ucFiltroSetor')||{}).value || '';
